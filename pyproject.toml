@@ -1,6 +1,6 @@
 [project]
 name = "sportsapi"
-version = "1.0.0"
+version = "1.1.0"
 description = "Python SDK for SportsAPI: live scores, fixtures, standings, statistics and a WebSocket stream for 20+ sports."
 readme = "README.md"
 license = "MIT"

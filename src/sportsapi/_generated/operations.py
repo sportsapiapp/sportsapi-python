@@ -170,4 +170,4 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("exports.create", "POST", "/v2/exports"),
     ("exports.get", "GET", "/v2/exports/{id}"),
 )
-"""``(operationId, method, path)``; contract version 2026-12-04."""
+"""``(operationId, method, path)``; contract version 2026-12-07."""

@@ -391,6 +391,7 @@ __all__ = [
     "OddsMarketKind",
     "OddsOutcome",
     "OddsSettledBy",
+    "OddsSettlement",
     "Over",
     "Partnership",
     "PenaltyHistory",
@@ -708,6 +709,7 @@ __all__ = [
     "TennisPoint",
     "TennisPointDescription",
     "TennisPointType",
+    "TennisViolation",
     "TennisYearStatistics",
     "TimelineAmericanFootball",
     "TimelineBaseball",
@@ -1256,6 +1258,7 @@ OddsOutcome: TypeAlias = Literal[
 ]
 OddsChange: TypeAlias = Literal["up", "down", "none"]
 OddsSettledBy: TypeAlias = Literal["source", "computed"]
+OddsSettlement: TypeAlias = Literal["win", "lose", "push", "void", "halfWin", "halfLose"]
 RaceOddsMarketKind: TypeAlias = Literal[
     "winner",
     "winningConstructor",
@@ -1698,7 +1701,8 @@ class Status(TypedDict):
 
     #: Coarse state: derived from `phase` (see the StatusPhase table).
     type: StatusType
-    #: Fine state, derived from `code`.
+    #: Fine state, derived from `code` — except that a canceled or abandoned code the source itself reports
+    #: finished (93 "Removed" with its result kept) is `finished`, with its winner.
     phase: StatusPhase
     #: The source’s status code — the full table is in the data dictionary.
     code: int | None
@@ -4100,7 +4104,7 @@ class TransferFeed(TypedDict):
 class StandingsRow(TypedDict):
     """One row of a standings table. Columns that do not apply to the sport are null."""
 
-    #: Rank in this table, 1..n.
+    #: Rank in this table, 1..n, as the source ranks it.
     position: int | None
     #: The team.
     team: TeamRef | None
@@ -4748,7 +4752,7 @@ class FighterCareerStatistics(TypedDict):
 
 class Rounds(TypedDict):
     """
-    The rounds of a season and the current one. Empty (`current: null`, `rounds: []`) for a competition the source does not organize in rounds — see Round.number.
+    The rounds of a season and the current one. For a competition the source does not organize in rounds, the rounds its fixtures carry, ordered by their first fixture, current = the earliest one still to be played (else the last); empty (`current: null`, `rounds: []`) when there are none or the season is too long to read whole — see Round.number.
     """
 
     current: Round | None
@@ -5435,8 +5439,14 @@ class OddsChoice(TypedDict):
     #: The price when the market opened, decimal.
     openingDecimal: float | None
     change: OddsChange
-    #: After settlement: whether this choice won.
+    #: After settlement: whether this choice won — true when it pays back more than its stake (`settlement`
+    #: win or halfWin), false otherwise (lose, halfLose, push, void: a draw-no-bet draw is false on both
+    #: choices).
     winning: bool | None
+    #: After settlement, how the choice ended for a bet on it: win, lose, push (a whole line landed
+    #: exactly, stake back), void (the market’s rule cancels it, stake back), halfWin / halfLose (a quarter
+    #: line: half the stake settled, half pushed).
+    settlement: OddsSettlement | None
 
 
 class OddsMarket(TypedDict):
@@ -5463,9 +5473,9 @@ class OddsMarket(TypedDict):
     suspended: bool
     #: The choices in the bookmaker’s order (home before away; draw / "no goal" in the middle).
     choices: list[OddsChoice]
-    #: Who set the choices’ `winning` flags: `source` (the bookmaker’s flags), `computed` (we settled it
-    #: from the final result where the bookmaker’s flags never arrive: football Asian handicaps on half
-    #: lines from the regular-time score, total car…
+    #: Who set the choices’ `winning` and `settlement`: `source` (the bookmaker’s flags), `computed` (we
+    #: settled it from the final, confirmed result where the bookmaker’s flags never arrive, or where they
+    #: contradict that result on a market we set…
     settledBy: OddsSettledBy | None
 
 
@@ -5886,7 +5896,8 @@ class PlayByPlayEntry(TypedDict):
     minute: int | None
     #: Football: minutes into added time (45+6 → 6); null otherwise.
     addedMinute: int | None
-    #: Clock sports (basketball): seconds played in the period; null in football.
+    #: Clock sports (basketball, American football): seconds played in the period (American football gave
+    #: the seconds since the game’s start until 2026-12-06); null in football.
     periodSecond: int | None
     #: Clock sports (basketball): the game clock — seconds left in the period; null in football.
     periodSecondsLeft: int | None
@@ -7341,8 +7352,7 @@ class TrackingSummary(TypedDict):
         "baseball",
     ]
     coordinates: TrackingCoordinates
-    #: The match is over (finished, or ended otherwise: canceled, postponed, interrupted, abandoned): no
-    #: more ball frames will come.
+    #: The match is over (finished, canceled, abandoned or postponed): no more ball frames will come.
     final: bool
     #: The post-match data was read (minutes to an hour after the end): the tracked events, timeline and
     #: player names are final.
@@ -7394,6 +7404,20 @@ class TennisGameScore(TypedDict):
     away: str
 
 
+class TennisViolation(TypedDict):
+    """A tennis violation or penalty’s rule (the tracked play-by-play; since 2026-12-04)."""
+
+    #: The class of rule, in camelCase: code (a code violation), time (the serve clock) or game; null when
+    #: not given.
+    kind: str | None
+    #: Violation rows: the code violation, in camelCase (ballAbuse, racquetAbuse, audibleObscenity,
+    #: coaching, unsportsmanlikeConduct, …); null when not given and on penalty rows.
+    reason: str | None
+    #: Violation rows: the player’s how-manyth violation of the match (it sets the penalty: a warning, then
+    #: a point, then a game); null when not given.
+    sequence: int | None
+
+
 class TrackedEvent(TypedDict):
     """
     One event of the tracked play-by-play with its position (football, tennis, basketball). Tennis and football arrive live (football about 9 seconds after they happen, up to about 15: the flow of play, set pieces, shots, goals, cards, substitutions; passes and most details with the post-match read); basketball mostly with the post-match read. An event appears once: a copy the source sends again with the same body and moment under another id is left out (since 2026-11-29).
@@ -7432,7 +7456,7 @@ class TrackedEvent(TypedDict):
     playerOut: TrackedPlayer | None
     #: How it ended, in camelCase: passes complete / incomplete; shots onTarget, offTarget, blocked,
     #: woodwork, deflectedOffTarget …; basketball made / missed; football periodStatus rows: inProgress
-    #: (the period opened) or finished (it closed).
+    #: (the period opened) or finished (it closed); ten…
     outcome: str | None
     #: Football goals: shot, header, ownGoal, penalty, … (camelCase).
     goalType: str | None
@@ -7444,6 +7468,8 @@ class TrackedEvent(TypedDict):
     pointOutcome: str | None
     #: Tennis points: the shots in the rally, when given.
     shots: int | None
+    #: Tennis violation and penalty rows: the rule broken (since 2026-12-04).
+    violation: TennisViolation | None
 
 
 class DartsScore(TypedDict):
@@ -8043,7 +8069,7 @@ class WsTimelineEvent(TypedDict):
 
 class WsTrackingStatus(TypedDict):
     """
-    tracking:{fixtureId} (since 2026-11-12): the match ended (final), or its post-match data is in (complete).
+    tracking:{fixtureId} (since 2026-11-12): the match ended (final), or its post-match data is in (complete); since 2026-12-06 also final false when the match is interrupted or suspended and when it resumes.
     """
 
     type: Literal["trackingStatus"]
@@ -8065,7 +8091,7 @@ class WsTrackingStatus(TypedDict):
         "american-football",
         "baseball",
     ]
-    #: The match is over: no more ball frames.
+    #: The match is over (finished, canceled, abandoned or postponed): no more ball frames.
     final: bool
     #: The post-match data was read: re-read the REST tracking endpoints for the final events, timeline and
     #: player names.
@@ -8168,7 +8194,8 @@ class FixturePatchStatus(TypedDict):
 
     #: Coarse state: derived from `phase` (see the StatusPhase table).
     type: NotRequired[StatusType]
-    #: Fine state, derived from `code`.
+    #: Fine state, derived from `code` — except that a canceled or abandoned code the source itself reports
+    #: finished (93 "Removed" with its result kept) is `finished`, with its winner.
     phase: NotRequired[StatusPhase]
     #: The source’s status code — the full table is in the data dictionary.
     code: NotRequired[int | None]
@@ -8258,7 +8285,8 @@ class LiveWireEventStatus(TypedDict):
 
     #: Coarse state: derived from `phase` (see the StatusPhase table).
     type: StatusType
-    #: Fine state, derived from `code`.
+    #: Fine state, derived from `code` — except that a canceled or abandoned code the source itself reports
+    #: finished (93 "Removed" with its result kept) is `finished`, with its winner.
     phase: StatusPhase
     #: The period in play (or, during a break, the one just played).
     period: PeriodKey | None
