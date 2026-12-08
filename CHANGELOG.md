@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 2026-12-08
+
+Regenerated from the API contract of 2026-12-07.
+
+- New fields: `LiveWireEvent.correction`.
+- New types: `InjuryStatus: values questionable`.
+- Documentation of 7 types and operations updated.
+
 ## 1.1.0 — 2026-12-07
 
 Regenerated from the API contract of 2026-12-07.

@@ -1137,7 +1137,9 @@ RosterStatus: TypeAlias = Literal["active", "twoWayContract", "injuredReserve", 
 PrimaryPosition: TypeAlias = Literal[
     "pointGuard", "shootingGuard", "smallForward", "powerForward", "center", "other"
 ]
-InjuryStatus: TypeAlias = Literal["out", "outForSeason", "injuredReserve", "dayToDay", "doubtful", "other"]
+InjuryStatus: TypeAlias = Literal[
+    "out", "outForSeason", "injuredReserve", "dayToDay", "doubtful", "questionable", "other"
+]
 DepthChartPosition: TypeAlias = Literal[
     "leftWing",
     "center",
@@ -1781,7 +1783,7 @@ class ScoreSide(TypedDict):
 
 class Clock(TypedDict):
     """
-    The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true. Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled; since 2026-11-29); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s, 2026-11-29): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt).
+    The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true, from the later of playedAt and runningUpdatedAt (a restart carries no new reading). Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled; since 2026-11-29); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s, 2026-11-29): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt).
     """
 
     #: When the current period’s clock started.
@@ -2351,6 +2353,9 @@ class LiveWireEvent(TypedDict):
     home: LiveWireTeam | None
     #: Away side; null while not decided.
     away: LiveWireTeam | None
+    #: true on a `score` moment where a side’s score went DOWN against the fixture’s previous moment: the
+    #: source took a score back (a disallowed goal, a corrected point).
+    correction: bool
 
 
 class LineupPlayer(TypedDict):
@@ -4200,7 +4205,8 @@ class StandingsGroup(TypedDict):
     #: Table name, e.g. "Eastern Conference", "Group A", "NHL".
     name: str | None
     #: True for the table /standings returns by default — exactly one per season: the overall table when
-    #: there is one, else the largest (the first group of a group stage).
+    #: there is one, else the source’s first table (the first group of a group stage, the first
+    #: conference).
     primary: bool
     #: True when the table holds every team of the season (a league table); false for a conference, a
     #: division or one group of a group stage.
@@ -5050,7 +5056,8 @@ class SeriesRaceResult(TypedDict):
     competitorId: int
     #: Finishing place; null when out (see `state`).
     position: int | None
-    #: Championship points scored in the race; null for none.
+    #: Championship points scored in the race: 0 for a competitor the source lists without points in a race
+    #: that awards them (since 2026-12-07); null when the race has no points at all.
     points: float | None
     #: Behind the winner at the flag, in milliseconds; null for the winner, a lapped car or one out.
     gapMs: int | None
@@ -6502,7 +6509,8 @@ class RaceResult(TypedDict):
     fastestLaps: int | None
     #: Championship points scored here.
     points: float | None
-    #: NASCAR: the stage and bonus points within `points`, as the source lists them; null elsewhere.
+    #: NASCAR: the stage and bonus points within `points`, as the source lists them (0 for a row without
+    #: them in a table that reports them, since 2026-12-07); null elsewhere.
     bonusPoints: float | None
     #: Tyre stints in order (Formula 1 races; empty otherwise).
     tyreStints: list[TyreStint]
