@@ -2542,6 +2542,8 @@ class BuildUpStep(TypedDict):
 class Incident(TypedDict):
     """A match event. Lists are oldest first (chronological), like every timeline list."""
 
+    #: The event’s key within its fixture: opaque, do not rely on its form.
+    key: str
     type: IncidentType
     #: Kind within the type; null for period and injuryTime rows.
     detail: IncidentDetail | None
@@ -3750,6 +3752,10 @@ class TeamDetail(TypedDict):
     #: The years the team has been active in, as the source lists them (a Formula 1 constructor: from 2010,
     #: still active); [] when the source has none (most teams).
     activePeriods: list[ActivePeriod]
+    #: The team’s history as the source lists it: its earlier or related identities, each a team of its own
+    #: (/v2/teams/{id}) — a Formula 1 constructor’s predecessors (Red Bull Racing: Jaguar, Stewart); []
+    #: when the source lists none (most teams).
+    relatedTeams: list[TeamRef]
     #: An individual competitor’s team now, as the source names it: a cyclist’s trade team (Lotto
     #: Intermarché), a motorsport driver’s constructor (also in motorsport.constructor); null for teams and
     #: for a competitor without one.
@@ -4069,6 +4075,8 @@ class AgencyDetail(TypedDict):
     id: int
     name: str
     slug: str | None
+    #: Logo on our CDN; null when the agency has no image (or it is not uploaded yet).
+    image: str | None
     #: The agency’s country; null when the source gives none.
     country: Country | None
     #: Its website.
@@ -7297,8 +7305,7 @@ class Video(TypedDict):
 class KeyedIncident(TypedDict):
     """An incident with its stable key (events frames)."""
 
-    #: Stable key of the incident within its fixture: `type:side:minute:addedMinute` ("goal:home:34:0", "-"
-    #: for a null side or minute), with `#2`, `#3` for further incidents in the same slot, in list order.
+    #: The incident’s key within its fixture (the same as incident.key): opaque, do not rely on its form.
     key: str
     incident: Incident
 
