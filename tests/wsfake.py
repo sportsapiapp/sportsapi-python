@@ -29,6 +29,10 @@ class Conn:
     async def close(self, code: int, reason: str) -> None:
         await self.ws.close(code, reason)
 
+    def cut(self) -> None:
+        """Drop the TCP connection without a close frame (the client sees 1006, as when a proxy cuts it)."""
+        self.ws.transport.abort()
+
 
 class FakeServer:
     """Connection n runs scripts[n]; every frame a client sends is recorded in `received`."""

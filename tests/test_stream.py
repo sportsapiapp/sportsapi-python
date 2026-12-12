@@ -195,6 +195,29 @@ def test_state_fixture_and_race_channels() -> None:
     assert s.single("race:9") is None
 
 
+def test_state_games_frame_counts_its_seq_and_leaves_the_fixture() -> None:
+    # esports games lists on fixture:{id} (since 2026-12-12): handed on, not merged into the fixture.
+    s = StreamState(["fixture:5"])
+    s.handle(snapshot("fixture:5", 1, fx(5)))
+    games = [{"id": 1, "number": 1, "status": "finished", "home": {"score": 10, "periods": {"period1": 7}}}]
+    assert (
+        s.handle(
+            {
+                "type": "games",
+                "channel": "fixture:5",
+                "seq": 2,
+                "ts": 1,
+                "id": 5,
+                "sport": "esports",
+                "games": games,
+            }
+        )
+        == []
+    )
+    assert s.handle(delta("fixture:5", 3, 5, {"homeScore": {"current": 1}})) == []  # no gap
+    assert s.single("fixture:5") == {**fx(5), "homeScore": {**fx(5)["homeScore"], "current": 1}}
+
+
 # --- against a local server ---
 
 
@@ -273,6 +296,35 @@ def test_restart_close_reconnects_at_once(client: SportsAPI) -> None:
     assert stream._reconnect_delay(1012, 1) >= 1.4
     assert stream._reconnect_delay(1013, 0) >= 30.0
     assert 0.7 <= stream._reconnect_delay(1001, 0) <= 1.3
+
+
+@respx.mock
+def test_connection_cut_without_close_frame_reconnects_with_last_seq(client: SportsAPI) -> None:
+    async def first(c: Conn) -> None:
+        await c.send(WELCOME)
+        await c.recv()
+        await c.send(snapshot("livescores", 42, [fx(1)]))
+        await asyncio.sleep(0.05)
+        c.cut()  # 1006: no close frame, as when a proxy or the network drops the connection
+
+    async def second(c: Conn) -> None:
+        await c.send(WELCOME)
+        assert await c.recv() == {"type": "subscribe", "channel": "livescores", "lastSeq": 42}
+        await c.send({"type": "subscribed", "channel": "livescores", "seq": 42, "ts": 1, "replayed": 0})
+
+    with FakeServer([first, second]) as server:
+        tickets = mock_tickets(server)
+        errors: list[Exception] = []
+        stream = client.stream(["livescores"], initial_backoff=0.01, on_error=errors.append)
+        seen = []
+        for frame in stream:
+            seen.append(frame["type"])
+            if frame["type"] == "subscribed":
+                stream.close()
+        assert seen == ["welcome", "snapshot", "welcome", "subscribed"]
+        # A drop is a quiet reconnect: nothing reaches on_error (Cloudflare cuts, 2026-12-10).
+        assert errors == []
+        assert tickets.call_count == 2
 
 
 @respx.mock
@@ -362,6 +414,32 @@ async def test_async_stream_reconnects_with_last_seq(aclient: AsyncSportsAPI) ->
         held = stream.fixture(5)
         assert held is not None
         assert held["homeScore"]["current"] == 2
+    await aclient.aclose()
+
+
+@respx.mock
+async def test_async_connection_cut_without_close_frame_reconnects(aclient: AsyncSportsAPI) -> None:
+    async def first(c: Conn) -> None:
+        await c.send(WELCOME)
+        await c.recv()
+        await c.send(snapshot("fixture:5", 7, fx(5)))
+        await asyncio.sleep(0.05)
+        c.cut()
+
+    async def second(c: Conn) -> None:
+        await c.send(WELCOME)
+        assert await c.recv() == {"type": "subscribe", "channel": "fixture:5", "lastSeq": 7}
+        await c.send(delta("fixture:5", 8, 5, {"homeScore": {"current": 1}}))
+
+    with FakeServer([first, second]) as server:
+        mock_tickets(server)
+        stream = aclient.stream(["fixture:5"], initial_backoff=0.01)
+        seen = []
+        async for frame in stream:
+            seen.append(frame["type"])
+            if len(seen) == 4:
+                await stream.close()
+        assert seen == ["welcome", "snapshot", "welcome", "delta"]
     await aclient.aclose()
 
 

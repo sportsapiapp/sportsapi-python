@@ -104,6 +104,10 @@ def _kind(channel: str) -> str:
     return "other"
 
 
+# The tracking:{id} frames merged into the held snapshot (rallyEvent since 2026-12-12).
+_TRACKING_FRAMES = ("ball", "trackedEvent", "timelineEvent", "trackingStatus", "scoutSpots", "rallyEvent")
+
+
 class StreamState:
     """What the stream holds: the channels, each channel's last seq and its data."""
 
@@ -221,7 +225,7 @@ class StreamState:
             if kind == "snapshot":
                 data = frame.get("data")
                 self._single[channel] = copy.deepcopy(data) if isinstance(data, dict) else None
-            elif kind in ("ball", "trackedEvent", "timelineEvent", "trackingStatus"):
+            elif kind in _TRACKING_FRAMES:
                 held_tracking = self._single.get(channel)
                 if held_tracking is not None:
                     merge_tracking(held_tracking, frame)

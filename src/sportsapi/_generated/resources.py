@@ -20,6 +20,7 @@ from .types import (
     ExportsListResponse,
     FixturesAveragePositionsResponse,
     FixturesBestPlayersResponse,
+    FixturesChangedResponse,
     FixturesCountsResponse,
     FixturesCurrentMeetingResponse,
     FixturesDrivesResponse,
@@ -114,6 +115,7 @@ from .types import (
     PlayersLastYearResponse,
     PlayersNationalTeamResponse,
     PlayersPenaltiesResponse,
+    PlayersPitchesResponse,
     PlayersRatingsResponse,
     PlayersSeasonsResponse,
     PlayersShotChartResponse,
@@ -171,6 +173,8 @@ from .types import (
     TrackingBallResponse,
     TrackingEventsResponse,
     TrackingGetResponse,
+    TrackingRallyResponse,
+    TrackingSpotsResponse,
     TrackingTimelineResponse,
     TransfersListResponse,
     VenuesFixturesResponse,
@@ -795,6 +799,67 @@ class FixturesResource(SyncResource):
             self._client._request("GET", "/v2/fixtures/trending", query={"country": country, "sport": sport}),
         )
 
+    def changed(
+        self,
+        *,
+        since: str,
+        sport: Literal[
+            "football",
+            "tennis",
+            "basketball",
+            "ice-hockey",
+            "esports",
+            "volleyball",
+            "handball",
+            "baseball",
+            "american-football",
+            "rugby",
+            "cricket",
+            "mma",
+            "table-tennis",
+            "darts",
+            "snooker",
+            "futsal",
+            "badminton",
+            "waterpolo",
+            "cycling",
+            "motorsport",
+            "minifootball",
+            "floorball",
+            "bandy",
+            "padel",
+            "aussie-rules",
+        ]
+        | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> FixturesChangedResponse:
+        """
+        The fixtures whose result changed after `since` — score, status (type or code), winner or
+        result note: goals, new periods, finals, postponements, and corrections made after the final
+        at any time — oldest change first, each with its `updatedAt`. Poll it with the newest
+        updatedAt you hold to keep stored results right without the WebSocket. A re-read with
+        nothing changed lists nothing. Changes of the last 2 seconds wait for the next poll. Since
+        2026-12-10.
+
+        Args:
+            since: Only fixtures changed after this instant (ISO 8601, exclusive), at most 7 days
+            back (older: 400).
+            sport: Sport slug.
+            cursor: The previous page’s meta.nextCursor, with the same since and sport.
+            limit: Fixtures per page. API default: ``50``.
+
+        ``GET /v2/fixtures/changed`` (``fixtures.changed``)
+        """
+        return cast(
+            "FixturesChangedResponse",
+            self._client._request(
+                "GET",
+                "/v2/fixtures/changed",
+                query={"since": since, "sport": sport, "cursor": cursor, "limit": limit},
+            ),
+        )
+
     def counts(
         self,
         *,
@@ -916,8 +981,8 @@ class FixturesResource(SyncResource):
 
     def managers(self, id: int) -> FixturesManagersResponse:
         """
-        The managers of the match itself (Fixture.homeManager / awayManager are each team’s current
-        one). Both null when the source names none.
+        The managers of the match itself; Fixture.homeManager / awayManager serve the same pair.
+        Both null when the source names none.
 
         Args:
             id: Our numeric id.
@@ -1855,6 +1920,67 @@ class AsyncFixturesResource(AsyncResource):
             ),
         )
 
+    async def changed(
+        self,
+        *,
+        since: str,
+        sport: Literal[
+            "football",
+            "tennis",
+            "basketball",
+            "ice-hockey",
+            "esports",
+            "volleyball",
+            "handball",
+            "baseball",
+            "american-football",
+            "rugby",
+            "cricket",
+            "mma",
+            "table-tennis",
+            "darts",
+            "snooker",
+            "futsal",
+            "badminton",
+            "waterpolo",
+            "cycling",
+            "motorsport",
+            "minifootball",
+            "floorball",
+            "bandy",
+            "padel",
+            "aussie-rules",
+        ]
+        | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> FixturesChangedResponse:
+        """
+        The fixtures whose result changed after `since` — score, status (type or code), winner or
+        result note: goals, new periods, finals, postponements, and corrections made after the final
+        at any time — oldest change first, each with its `updatedAt`. Poll it with the newest
+        updatedAt you hold to keep stored results right without the WebSocket. A re-read with
+        nothing changed lists nothing. Changes of the last 2 seconds wait for the next poll. Since
+        2026-12-10.
+
+        Args:
+            since: Only fixtures changed after this instant (ISO 8601, exclusive), at most 7 days
+            back (older: 400).
+            sport: Sport slug.
+            cursor: The previous page’s meta.nextCursor, with the same since and sport.
+            limit: Fixtures per page. API default: ``50``.
+
+        ``GET /v2/fixtures/changed`` (``fixtures.changed``)
+        """
+        return cast(
+            "FixturesChangedResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/fixtures/changed",
+                query={"since": since, "sport": sport, "cursor": cursor, "limit": limit},
+            ),
+        )
+
     async def counts(
         self,
         *,
@@ -1979,8 +2105,8 @@ class AsyncFixturesResource(AsyncResource):
 
     async def managers(self, id: int) -> FixturesManagersResponse:
         """
-        The managers of the match itself (Fixture.homeManager / awayManager are each team’s current
-        one). Both null when the source names none.
+        The managers of the match itself; Fixture.homeManager / awayManager serve the same pair.
+        Both null when the source names none.
 
         Args:
             id: Our numeric id.
@@ -2621,8 +2747,8 @@ class OddsResource(SyncResource):
     ) -> OddsListResponse:
         """
         The main market (three-way result, else the winner) of every fixture of a sport the
-        bookmaker prices on a day — its own day list, which can reach a few hours either side of the
-        UTC day. Since 2026-11-04. Business and Enterprise plans only.
+        bookmaker prices that starts on the day (UTC, or the local day with tz). Since 2026-11-04.
+        Business and Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -2678,8 +2804,8 @@ class AsyncOddsResource(AsyncResource):
     ) -> OddsListResponse:
         """
         The main market (three-way result, else the winner) of every fixture of a sport the
-        bookmaker prices on a day — its own day list, which can reach a few hours either side of the
-        UTC day. Since 2026-11-04. Business and Enterprise plans only.
+        bookmaker prices that starts on the day (UTC, or the local day with tz). Since 2026-11-04.
+        Business and Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -2721,9 +2847,9 @@ class TrackingResource(SyncResource):
 
     def ball(self, id: int, *, since: str | None = None, limit: int | None = None) -> TrackingBallResponse:
         """
-        The live ball track (football, tennis), oldest first: a page of frames after `since`; the
-        next page: since = meta.next. Empty for a fixture without one. Since 2026-11-12. Enterprise
-        plan only.
+        The live ball track (football, tennis; basketball: the scout’s ball spots, since
+        2026-12-11), oldest first: a page of frames after `since`; the next page: since = meta.next.
+        Empty for a fixture without one. Since 2026-11-12. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -2737,6 +2863,54 @@ class TrackingResource(SyncResource):
             self._client._request(
                 "GET",
                 f"/v2/fixtures/{path_segment(id)}/tracking/ball",
+                query={"since": since, "limit": limit},
+            ),
+        )
+
+    def spots(self, id: int, *, since: str | None = None, limit: int | None = None) -> TrackingSpotsResponse:
+        """
+        Ice hockey: the scout’s last puck spots as sets (up to 4 spots each, newest first, with the
+        side), oldest set first: a page of sets after `since`; the next page: since = meta.next. A
+        set every second or two of play on the matches whose scout spots the puck; the spots carry
+        no time of their own — not a track. Empty for a fixture without them. Since 2026-12-11.
+        Enterprise plan only.
+
+        Args:
+            id: Our numeric id.
+            since: Only sets after this instant (ISO-8601, any offset; exclusive).
+            limit: Sets per page. API default: ``5000``.
+
+        ``GET /v2/fixtures/{id}/tracking/spots`` (``tracking.spots``)
+        """
+        return cast(
+            "TrackingSpotsResponse",
+            self._client._request(
+                "GET",
+                f"/v2/fixtures/{path_segment(id)}/tracking/spots",
+                query={"since": since, "limit": limit},
+            ),
+        )
+
+    def rally(self, id: int, *, since: str | None = None, limit: int | None = None) -> TrackingRallyResponse:
+        """
+        Table tennis: the rally events — each serve, bounce of the ball on the table, net, let and
+        rally end, with both players’ positions — oldest first, on the table’s frame with home at x
+        = 0 in every game: a page of events after `since`; the next page: since = meta.next. About
+        one a second in play on the matches whose tracker draws the rally. Empty for a fixture
+        without them. Since 2026-12-12. Enterprise plan only.
+
+        Args:
+            id: Our numeric id.
+            since: Only events after this instant (ISO-8601, any offset; exclusive).
+            limit: Events per page. API default: ``5000``.
+
+        ``GET /v2/fixtures/{id}/tracking/rally`` (``tracking.rally``)
+        """
+        return cast(
+            "TrackingRallyResponse",
+            self._client._request(
+                "GET",
+                f"/v2/fixtures/{path_segment(id)}/tracking/rally",
                 query={"since": since, "limit": limit},
             ),
         )
@@ -2832,9 +3006,9 @@ class AsyncTrackingResource(AsyncResource):
         self, id: int, *, since: str | None = None, limit: int | None = None
     ) -> TrackingBallResponse:
         """
-        The live ball track (football, tennis), oldest first: a page of frames after `since`; the
-        next page: since = meta.next. Empty for a fixture without one. Since 2026-11-12. Enterprise
-        plan only.
+        The live ball track (football, tennis; basketball: the scout’s ball spots, since
+        2026-12-11), oldest first: a page of frames after `since`; the next page: since = meta.next.
+        Empty for a fixture without one. Since 2026-11-12. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -2848,6 +3022,58 @@ class AsyncTrackingResource(AsyncResource):
             await self._client._arequest(
                 "GET",
                 f"/v2/fixtures/{path_segment(id)}/tracking/ball",
+                query={"since": since, "limit": limit},
+            ),
+        )
+
+    async def spots(
+        self, id: int, *, since: str | None = None, limit: int | None = None
+    ) -> TrackingSpotsResponse:
+        """
+        Ice hockey: the scout’s last puck spots as sets (up to 4 spots each, newest first, with the
+        side), oldest set first: a page of sets after `since`; the next page: since = meta.next. A
+        set every second or two of play on the matches whose scout spots the puck; the spots carry
+        no time of their own — not a track. Empty for a fixture without them. Since 2026-12-11.
+        Enterprise plan only.
+
+        Args:
+            id: Our numeric id.
+            since: Only sets after this instant (ISO-8601, any offset; exclusive).
+            limit: Sets per page. API default: ``5000``.
+
+        ``GET /v2/fixtures/{id}/tracking/spots`` (``tracking.spots``)
+        """
+        return cast(
+            "TrackingSpotsResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/fixtures/{path_segment(id)}/tracking/spots",
+                query={"since": since, "limit": limit},
+            ),
+        )
+
+    async def rally(
+        self, id: int, *, since: str | None = None, limit: int | None = None
+    ) -> TrackingRallyResponse:
+        """
+        Table tennis: the rally events — each serve, bounce of the ball on the table, net, let and
+        rally end, with both players’ positions — oldest first, on the table’s frame with home at x
+        = 0 in every game: a page of events after `since`; the next page: since = meta.next. About
+        one a second in play on the matches whose tracker draws the rally. Empty for a fixture
+        without them. Since 2026-12-12. Enterprise plan only.
+
+        Args:
+            id: Our numeric id.
+            since: Only events after this instant (ISO-8601, any offset; exclusive).
+            limit: Events per page. API default: ``5000``.
+
+        ``GET /v2/fixtures/{id}/tracking/rally`` (``tracking.rally``)
+        """
+        return cast(
+            "TrackingRallyResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/fixtures/{path_segment(id)}/tracking/rally",
                 query={"since": since, "limit": limit},
             ),
         )
@@ -4039,6 +4265,39 @@ class PlayersResource(SyncResource):
             ),
         )
 
+    def pitches(
+        self,
+        id: int,
+        *,
+        league: int,
+        season: int,
+        role: Literal["batter", "pitcher"],
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+    ) -> PlayersPitchesResponse:
+        """
+        Every pitch a baseball player saw at bat (role batter) or threw (role pitcher) in one league
+        season: type, speed, where it crossed the plate, its result and the count, and where a ball
+        in play went — a season pitch plot and spray chart. One game’s pitches by at-bat:
+        /v2/fixtures/{id}/at-bats/{atBatId}/pitches. Since 2026-12-11.
+
+        Args:
+            id: Our numeric id.
+            league: A league id.
+            season: A season id from /v2/leagues/{id}/seasons.
+            role: batter (the pitches he saw at bat) or pitcher (the pitches he threw).
+            type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
+
+        ``GET /v2/players/{id}/pitches`` (``players.pitches``)
+        """
+        return cast(
+            "PlayersPitchesResponse",
+            self._client._request(
+                "GET",
+                f"/v2/players/{path_segment(id)}/pitches",
+                query={"league": league, "season": season, "role": role, "type": type},
+            ),
+        )
+
     def get(self, id: int) -> PlayersGetResponse:
         """
         Player profile.
@@ -4347,6 +4606,39 @@ class AsyncPlayersResource(AsyncResource):
                 "GET",
                 f"/v2/players/{path_segment(id)}/shot-chart",
                 query={"league": league, "season": season, "type": type},
+            ),
+        )
+
+    async def pitches(
+        self,
+        id: int,
+        *,
+        league: int,
+        season: int,
+        role: Literal["batter", "pitcher"],
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+    ) -> PlayersPitchesResponse:
+        """
+        Every pitch a baseball player saw at bat (role batter) or threw (role pitcher) in one league
+        season: type, speed, where it crossed the plate, its result and the count, and where a ball
+        in play went — a season pitch plot and spray chart. One game’s pitches by at-bat:
+        /v2/fixtures/{id}/at-bats/{atBatId}/pitches. Since 2026-12-11.
+
+        Args:
+            id: Our numeric id.
+            league: A league id.
+            season: A season id from /v2/leagues/{id}/seasons.
+            role: batter (the pitches he saw at bat) or pitcher (the pitches he threw).
+            type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
+
+        ``GET /v2/players/{id}/pitches`` (``players.pitches``)
+        """
+        return cast(
+            "PlayersPitchesResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/players/{path_segment(id)}/pitches",
+                query={"league": league, "season": season, "role": role, "type": type},
             ),
         )
 
@@ -8181,8 +8473,9 @@ class RacesResource(SyncResource):
 
     def calendar(self, *, month: str, sport: Literal["motorsport", "cycling"]) -> RacesCalendarResponse:
         """
-        A race sport’s month: the UTC days with a session and the races on each (ids for
-        /v2/races/{id}) — a month view in one call.
+        A race sport’s month: every race the source lists, on its days (ids for /v2/races/{id}) —
+        the UTC days with a session, and a race without sessions yet on each day from its startDate
+        to its endDate — a month view in one call.
 
         Args:
             month: YYYY-MM.
@@ -8304,8 +8597,9 @@ class AsyncRacesResource(AsyncResource):
 
     async def calendar(self, *, month: str, sport: Literal["motorsport", "cycling"]) -> RacesCalendarResponse:
         """
-        A race sport’s month: the UTC days with a session and the races on each (ids for
-        /v2/races/{id}) — a month view in one call.
+        A race sport’s month: every race the source lists, on its days (ids for /v2/races/{id}) —
+        the UTC days with a session, and a race without sessions yet on each day from its startDate
+        to its endDate — a month view in one call.
 
         Args:
             month: YYYY-MM.

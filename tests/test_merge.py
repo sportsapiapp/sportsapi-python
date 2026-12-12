@@ -80,6 +80,25 @@ def test_merge_tracking_appends_ball_adds_events_by_key_and_applies_status() -> 
     assert empty["tracking"] is None
 
 
+def test_merge_tracking_scout_spots_replace_the_held_set() -> None:
+    held: dict[str, Any] = {"fixtureId": 1, "tracking": None, "ball": [], "events": [], "spots": None}
+    spots = {"at": "2026-12-11T11:46:26.000Z", "spots": [{"x": 85, "y": 27, "side": "away"}]}
+    merge_tracking(held, {"type": "scoutSpots", "spots": spots})
+    assert held["spots"] == spots
+
+
+def test_merge_tracking_rally_upserts_and_removes_by_key() -> None:
+    held: dict[str, Any] = {"fixtureId": 1, "tracking": None, "ball": [], "events": []}
+    bounce = {"key": "r1", "at": "2026-12-11T13:57:22.042Z", "type": "bounce"}
+    merge_tracking(held, {"type": "rallyEvent", "op": "upsert", "key": "r1", "event": bounce})
+    assert held["rally"] == [bounce]
+    net = {**bounce, "type": "net"}
+    merge_tracking(held, {"type": "rallyEvent", "op": "upsert", "key": "r1", "event": net})
+    assert held["rally"] == [{**bounce, "type": "net"}]
+    merge_tracking(held, {"type": "rallyEvent", "op": "remove", "key": "r1", "event": None})
+    assert held["rally"] == []
+
+
 def test_merge_tracking_timeline_upserts_and_removes_by_key() -> None:
     held: dict[str, Any] = {
         "tracking": None,
