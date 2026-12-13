@@ -218,6 +218,23 @@ def test_state_games_frame_counts_its_seq_and_leaves_the_fixture() -> None:
     assert s.single("fixture:5") == {**fx(5), "homeScore": {**fx(5)["homeScore"], "current": 1}}
 
 
+def test_state_skips_a_frame_type_it_does_not_know() -> None:
+    # An additive frame type (e.g. pointByPoint for an older SDK): its seq counted, nothing merged, no error.
+    s = StreamState(["fixture:5"])
+    s.handle(snapshot("fixture:5", 1, fx(5)))
+    unknown = {
+        "type": "someFutureFrame",
+        "channel": "fixture:5",
+        "seq": 2,
+        "ts": 1,
+        "id": 5,
+        "anything": {"nested": [1, 2]},
+    }
+    assert s.handle(unknown) == []
+    assert s.handle(delta("fixture:5", 3, 5, {"homeScore": {"current": 1}})) == []  # no gap
+    assert s.single("fixture:5") == {**fx(5), "homeScore": {**fx(5)["homeScore"], "current": 1}}
+
+
 # --- against a local server ---
 
 

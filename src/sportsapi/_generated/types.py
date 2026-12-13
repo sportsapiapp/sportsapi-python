@@ -724,11 +724,13 @@ __all__ = [
     "TeamsVideosResponse",
     "TeamsYearStatisticsMeta",
     "TeamsYearStatisticsResponse",
+    "TennisChances",
     "TennisFault",
     "TennisGame",
     "TennisGameScore",
     "TennisPoint",
     "TennisPointDescription",
+    "TennisPointFlags",
     "TennisPointType",
     "TennisViolation",
     "TennisYearStatistics",
@@ -810,6 +812,7 @@ __all__ = [
     "WsOdds",
     "WsPing",
     "WsPlayByPlay",
+    "WsPointByPoint",
     "WsPoints",
     "WsPong",
     "WsRace",
@@ -1007,6 +1010,7 @@ IncidentDetail: TypeAlias = Literal[
     "threePoints",
     "fourPoints",
     "try",
+    "penaltyTry",
     "touchdown",
     "extraPoint",
     "fieldGoal",
@@ -1604,7 +1608,7 @@ WsErrorCode: TypeAlias = Literal[
 ]
 
 PeriodKey: TypeAlias = "str"
-WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsUnsubscribed | WsPing | WsPong | WsError"
+WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsUnsubscribed | WsPing | WsPong | WsError"
 
 
 class Country(TypedDict):
@@ -2197,7 +2201,7 @@ class Fixture(TypedDict):
     referee: Referee | None
     #: The home team’s manager / head coach: the pair /fixtures/{id}/managers serves (who managed in this
     #: match) once that has been read; before that, the team’s CURRENT manager as the source’s fixture
-    #: names it (a finished match read after a chan…
+    #: names it.
     homeManager: ManagerRef | None
     #: The away team’s manager / head coach, like homeManager.
     awayManager: ManagerRef | None
@@ -5182,6 +5186,10 @@ class CalendarTournament(TypedDict):
     #: Ranking points the winner earns, the tournament’s level (2000 a Grand Slam, 250 an ATP 250); null
     #: when the source lists none.
     tennisPoints: int | None
+    #: The city the tournament is played in ("Reggio Calabria"); null when the source does not say.
+    hostCity: str | None
+    #: Entrants in the main draw (8, 32, 128); null when the source does not say.
+    drawSize: int | None
 
 
 class SeriesRaceResult(TypedDict):
@@ -5487,7 +5495,7 @@ class PlayerFixture(TypedDict):
     referee: Referee | None
     #: The home team’s manager / head coach: the pair /fixtures/{id}/managers serves (who managed in this
     #: match) once that has been read; before that, the team’s CURRENT manager as the source’s fixture
-    #: names it (a finished match read after a chan…
+    #: names it.
     homeManager: ManagerRef | None
     #: The away team’s manager / head coach, like homeManager.
     awayManager: ManagerRef | None
@@ -5622,8 +5630,9 @@ class OddsMarket(TypedDict):
     #: `kind`), or a unit and its number: half1, half2, quarter1…4, period1…3 (ice hockey), set1…,
     #: inning1…, map1…, game1…, round1….
     period: str | None
-    #: The line of a total (over / under this figure) or of a handicap (the home side’s handicap); null for
-    #: markets without one.
+    #: The line of a total (over / under this figure) or of a handicap (the home side’s handicap), or the
+    #: number of the unit a market is split by (MMA "To win in round": the round, since 2026-12-13); null
+    #: for markets without one.
     line: float | None
     #: In-play prices (true once the match is under way and the bookmaker trades it live).
     live: bool
@@ -6267,8 +6276,8 @@ class RankingRow(TypedDict):
     league: LeagueRef | None
     #: The country of the team, competitor or (UEFA countries) the ranked country; null when unknown.
     country: Country | None
-    #: MMA: the fighter’s last fight — the newest of the source’s record, the league’s recent finished
-    #: fights and, when both are older than those, the fighter’s own recent fights; null in other rankings.
+    #: The ranked team’s or competitor’s last match as the source lists it on the table (tennis players,
+    #: fighters; since 2026-12-13 also the tables other than MMA); null when the source gives none.
     lastFixture: Fixture | None
     #: Live tennis rankings: the points the player would have after winning the next match; null elsewhere.
     pointsIfNextWin: float | None
@@ -6284,6 +6293,12 @@ class RankingRow(TypedDict):
     #: teams and players), "livetennis" (live tennis rankings), "utr" (Universal Tennis Rating), …; null
     #: when the source does not say.
     rankingClass: str | None
+    #: UEFA country coefficients: how many of the country’s clubs entered this season’s UEFA club
+    #: competitions; null in other rankings and when the source does not say.
+    totalTeams: int | None
+    #: UEFA country coefficients: how many of those clubs are still playing in them (≤ totalTeams); null in
+    #: other rankings and when the source does not say.
+    playingTeams: int | None
 
 
 class Ranking(TypedDict):
@@ -7747,6 +7762,12 @@ class TrackedPlayer(TypedDict):
 
     #: Display name (first name first).
     name: str
+    #: The given name(s) as the source’s squad splits the name ("Ruben da Rocha" of "Rodrigues, Ruben da
+    #: Rocha"); null when the source gives one name only.
+    firstName: str | None
+    #: The surname as the source’s squad splits the name ("Iling-Junior" of "Iling-Junior, Samuel"); null
+    #: when the source gives one name only.
+    lastName: str | None
     #: Shirt number in this match.
     shirtNumber: int | None
     #: The player’s side.
@@ -7785,6 +7806,28 @@ class TennisFault(TypedDict):
     #: What the umpire called, in camelCase: net (the serve hit the net), footFault, other (out, long, wide
     #: …); null when not given.
     reason: str | None
+
+
+class TennisChances(TypedDict):
+    """Who holds a game, break, set or match point on the next tennis point, as the source flags it."""
+
+    #: What the home side holds on the next point: game, break, set, match (a game point that would also
+    #: win the set is both game and set); [] for none.
+    home: list[str]
+    #: What the away side holds on the next point, likewise.
+    away: list[str]
+
+
+class TennisPointFlags(TypedDict):
+    """
+    What a tennis point decided and what the next point can decide, as the source flags them (the tracked play-by-play; since 2026-12-13).
+    """
+
+    #: What this point won, in camelCase: game, break (the receiver won the game), set, match; [] for a
+    #: point inside a game.
+    won: list[str]
+    #: Who holds a game / break / set / match point on the next point, after this one.
+    chances: TennisChances
 
 
 class TrackedEvent(TypedDict):
@@ -7841,6 +7884,9 @@ class TrackedEvent(TypedDict):
     violation: TennisViolation | None
     #: Tennis fault rows: which serve it was and the call (net, footFault, other).
     fault: TennisFault | None
+    #: Tennis points: what the point won (game, break, set, match) and who holds a game / break / set /
+    #: match point on the next one, as the source flags them.
+    pointFlags: TennisPointFlags | None
 
 
 class DartsScore(TypedDict):
@@ -8280,6 +8326,25 @@ class WsPoints(TypedDict):
     sport: str
     #: The innings whose balls changed (usually one), each from its first changed over on.
     innings: list[InningsChange]
+
+
+class WsPointByPoint(TypedDict):
+    """
+    fixture:{id} channels of tennis fixtures in play: the point by point changed — a point was played, a game or a set ended. The whole object, as GET /v2/fixtures/{id}/points (format `tennis`: sets → games → points). Read every 10 s while someone is subscribed (backed off while the source has none), plus once after the finish; sent only when it changed. Cricket keeps its own `points` frames. The same plans as REST /points (Pro and above; the fixture channel is Business and Enterprise). Before the first frame, read GET /v2/fixtures/{id}/points. Since 2026-12-13.
+    """
+
+    type: Literal["pointByPoint"]
+    channel: str
+    #: Previous seq + 1 on this channel (shared with the channel’s deltas).
+    seq: int
+    #: Server time, Unix milliseconds.
+    ts: int
+    #: Our fixture id.
+    id: int
+    #: Sport slug of the fixture (tennis).
+    sport: str
+    #: The whole point by point, as GET /v2/fixtures/{id}/points returns it: replace yours.
+    pointByPoint: Points
 
 
 class WsGames(TypedDict):
