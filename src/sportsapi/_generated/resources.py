@@ -262,6 +262,7 @@ class LivescoresResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         finished: int | None = None,
@@ -311,6 +312,7 @@ class LivescoresResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         since: str | None = None,
@@ -319,7 +321,8 @@ class LivescoresResource(SyncResource):
     ) -> LivescoresWireResponse:
         """
         The live wire: the moments of the `livescores` channel of the last 7 days — scores, red
-        cards, kick-offs, new periods, breaks and full times — newest first, each with the score and
+        cards, kick-offs, new periods, breaks and full times, and the removal of a fixture the
+        source deleted (kind removed, since 2026-12-14) — newest first, each with the score and
         status right after it and the sides’ names, so a ticker starts filled before the WebSocket
         sends anything. Since 2026-11-16. Business and Enterprise plans only.
 
@@ -374,6 +377,7 @@ class AsyncLivescoresResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         finished: int | None = None,
@@ -425,6 +429,7 @@ class AsyncLivescoresResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         since: str | None = None,
@@ -433,7 +438,8 @@ class AsyncLivescoresResource(AsyncResource):
     ) -> LivescoresWireResponse:
         """
         The live wire: the moments of the `livescores` channel of the last 7 days — scores, red
-        cards, kick-offs, new periods, breaks and full times — newest first, each with the score and
+        cards, kick-offs, new periods, breaks and full times, and the removal of a fixture the
+        source deleted (kind removed, since 2026-12-14) — newest first, each with the score and
         status right after it and the sides’ names, so a ticker starts filled before the WebSocket
         sends anything. Since 2026-11-16. Business and Enterprise plans only.
 
@@ -489,6 +495,7 @@ class FixturesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -576,6 +583,7 @@ class FixturesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -637,6 +645,7 @@ class FixturesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -720,6 +729,7 @@ class FixturesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -781,6 +791,7 @@ class FixturesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
     ) -> FixturesTrendingResponse:
@@ -829,6 +840,7 @@ class FixturesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         cursor: str | None = None,
@@ -839,8 +851,9 @@ class FixturesResource(SyncResource):
         result note: goals, new periods, finals, postponements, and corrections made after the final
         at any time — oldest change first, each with its `updatedAt`. Poll it with the newest
         updatedAt you hold to keep stored results right without the WebSocket. A re-read with
-        nothing changed lists nothing. Changes of the last 2 seconds wait for the next poll. Since
-        2026-12-10.
+        nothing changed lists nothing. A fixture the source deleted is not in `data` but in
+        `meta.removed` (its id and removedAt, at its place in the walk; since 2026-12-14): drop it.
+        Changes of the last 2 seconds wait for the next poll. Since 2026-12-10.
 
         Args:
             since: Only fixtures changed after this instant (ISO 8601, exclusive), at most 7 days
@@ -890,6 +903,7 @@ class FixturesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         tz: str | None = None,
@@ -1538,8 +1552,11 @@ class FixturesResource(SyncResource):
         self, *, date: str, sport: Literal["mma"] | None = None, tz: str | None = None
     ) -> FixturesMainEventsResponse:
         """
-        MMA: the day’s main events (the headline bouts of each card). Before the plan’s history:
-        403.
+        MMA: the bouts the source features now — its latest results, the bouts in play and the next
+        ones, a list it rolls on as a card goes on — that start on the date. A day’s bouts appear
+        only while they are in that list (often only the bouts in play on a fight night), so it is
+        not a day’s card: GET /v2/fixtures?date=&sport=mma lists every bout of the day. Before the
+        plan’s history: 403.
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -1608,6 +1625,7 @@ class AsyncFixturesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -1695,6 +1713,7 @@ class AsyncFixturesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -1756,6 +1775,7 @@ class AsyncFixturesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -1839,6 +1859,7 @@ class AsyncFixturesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         league: int | None = None,
@@ -1900,6 +1921,7 @@ class AsyncFixturesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
     ) -> FixturesTrendingResponse:
@@ -1950,6 +1972,7 @@ class AsyncFixturesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         cursor: str | None = None,
@@ -1960,8 +1983,9 @@ class AsyncFixturesResource(AsyncResource):
         result note: goals, new periods, finals, postponements, and corrections made after the final
         at any time — oldest change first, each with its `updatedAt`. Poll it with the newest
         updatedAt you hold to keep stored results right without the WebSocket. A re-read with
-        nothing changed lists nothing. Changes of the last 2 seconds wait for the next poll. Since
-        2026-12-10.
+        nothing changed lists nothing. A fixture the source deleted is not in `data` but in
+        `meta.removed` (its id and removedAt, at its place in the walk; since 2026-12-14): drop it.
+        Changes of the last 2 seconds wait for the next poll. Since 2026-12-10.
 
         Args:
             since: Only fixtures changed after this instant (ISO 8601, exclusive), at most 7 days
@@ -2011,6 +2035,7 @@ class AsyncFixturesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         tz: str | None = None,
@@ -2672,8 +2697,11 @@ class AsyncFixturesResource(AsyncResource):
         self, *, date: str, sport: Literal["mma"] | None = None, tz: str | None = None
     ) -> FixturesMainEventsResponse:
         """
-        MMA: the day’s main events (the headline bouts of each card). Before the plan’s history:
-        403.
+        MMA: the bouts the source features now — its latest results, the bouts in play and the next
+        ones, a list it rolls on as a card goes on — that start on the date. A day’s bouts appear
+        only while they are in that list (often only the bouts in play on a fight night), so it is
+        not a day’s card: GET /v2/fixtures?date=&sport=mma lists every bout of the day. Before the
+        plan’s history: 403.
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -2741,6 +2769,7 @@ class OddsResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ],
         date: str | None = None,
         tz: str | None = None,
@@ -2798,6 +2827,7 @@ class AsyncOddsResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ],
         date: str | None = None,
         tz: str | None = None,
@@ -3255,7 +3285,8 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> TeamsStatisticsResponse:
         """
         The team’s season statistics in one league.
@@ -3283,7 +3314,8 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> TeamsStatisticRanksResponse:
         """
         Where the team’s season statistics rank among its league’s teams: per statistic the value,
@@ -3524,7 +3556,8 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -3567,7 +3600,8 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -3799,7 +3833,8 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> TeamsStatisticsResponse:
         """
         The team’s season statistics in one league.
@@ -3827,7 +3862,8 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> TeamsStatisticRanksResponse:
         """
         Where the team’s season statistics rank among its league’s teams: per statistic the value,
@@ -4073,7 +4109,8 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -4116,7 +4153,8 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -4241,7 +4279,8 @@ class PlayersResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersShotChartResponse:
         """
         A player’s field-goal attempts of one league season by spot, made and missed (basketball;
@@ -4272,7 +4311,8 @@ class PlayersResource(SyncResource):
         league: int,
         season: int,
         role: Literal["batter", "pitcher"],
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersPitchesResponse:
         """
         Every pitch a baseball player saw at bat (role batter) or threw (role pitcher) in one league
@@ -4370,7 +4410,8 @@ class PlayersResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersStatisticsResponse:
         """
         Season statistics in one league.
@@ -4446,7 +4487,8 @@ class PlayersResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersStatisticsRankingsResponse:
         """
         Where the player ranks among the league’s players in one season, per statistic (goals,
@@ -4585,7 +4627,8 @@ class AsyncPlayersResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersShotChartResponse:
         """
         A player’s field-goal attempts of one league season by spot, made and missed (basketball;
@@ -4616,7 +4659,8 @@ class AsyncPlayersResource(AsyncResource):
         league: int,
         season: int,
         role: Literal["batter", "pitcher"],
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersPitchesResponse:
         """
         Every pitch a baseball player saw at bat (role batter) or threw (role pitcher) in one league
@@ -4719,7 +4763,8 @@ class AsyncPlayersResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersStatisticsResponse:
         """
         Season statistics in one league.
@@ -4795,7 +4840,8 @@ class AsyncPlayersResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
     ) -> PlayersStatisticsRankingsResponse:
         """
         Where the player ranks among the league’s players in one season, per statistic (goals,
@@ -4935,7 +4981,8 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         per: Literal["player", "game"] | None = None,
     ) -> LeaguesShootingZonesResponse:
         """
@@ -5144,7 +5191,8 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -5178,7 +5226,8 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -5201,7 +5250,8 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
     ) -> LeaguesTopPerformancesResponse:
         """
@@ -5500,7 +5550,8 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -5533,7 +5584,8 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -5581,6 +5633,7 @@ class LeaguesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         country: str | None = None,
@@ -5633,6 +5686,7 @@ class LeaguesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ],
         country: str | None = None,
     ) -> LeaguesPopularResponse:
@@ -6075,7 +6129,8 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         per: Literal["player", "game"] | None = None,
     ) -> LeaguesShootingZonesResponse:
         """
@@ -6291,7 +6346,8 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -6325,7 +6381,8 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -6348,7 +6405,8 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
     ) -> LeaguesTopPerformancesResponse:
         """
@@ -6655,7 +6713,8 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -6688,7 +6747,8 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"] | None = None,
+        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        | None = None,
         category: str | None = None,
         limit: int | None = None,
         page: int | None = None,
@@ -6736,6 +6796,7 @@ class AsyncLeaguesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         country: str | None = None,
@@ -6788,6 +6849,7 @@ class AsyncLeaguesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ],
         country: str | None = None,
     ) -> LeaguesPopularResponse:
@@ -7428,6 +7490,7 @@ class RankingsResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
     ) -> RankingsListResponse:
@@ -7522,6 +7585,7 @@ class AsyncRankingsResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
     ) -> RankingsListResponse:
@@ -7619,6 +7683,7 @@ class CategoriesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ],
     ) -> CategoriesListResponse:
         """
@@ -7685,6 +7750,7 @@ class AsyncCategoriesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ],
     ) -> CategoriesListResponse:
         """
@@ -7766,6 +7832,7 @@ class VenuesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         type: Literal["recent", "upcoming"] | None = None,
@@ -7823,6 +7890,7 @@ class VenuesResource(SyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         type: Literal["recent", "upcoming"] | None = None,
@@ -7890,6 +7958,7 @@ class AsyncVenuesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         type: Literal["recent", "upcoming"] | None = None,
@@ -7947,6 +8016,7 @@ class AsyncVenuesResource(AsyncResource):
             "bandy",
             "padel",
             "aussie-rules",
+            "beach-volley",
         ]
         | None = None,
         type: Literal["recent", "upcoming"] | None = None,

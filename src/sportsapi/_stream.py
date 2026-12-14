@@ -185,6 +185,9 @@ class StreamState:
                         held[f["id"]] = copy.deepcopy(f)
             elif kind == "fixture" and isinstance(frame.get("data"), dict):
                 held[frame["id"]] = copy.deepcopy(frame["data"])
+            elif kind == "removed" and isinstance(frame.get("id"), int):
+                # The source deleted the fixture (since 2026-12-14): it leaves the set.
+                held.pop(frame["id"], None)
             elif kind == "delta" and frame.get("id") in held and isinstance(frame.get("changes"), dict):
                 fixture = merge_patch(held[frame["id"]], frame["changes"])
                 status = fixture.get("status")
@@ -194,6 +197,9 @@ class StreamState:
             if kind == "snapshot":
                 data = frame.get("data")
                 self._single[channel] = copy.deepcopy(data) if isinstance(data, dict) else None
+            elif kind == "removed":
+                # The source deleted the fixture: the channel holds nothing (as a snapshot of null).
+                self._single[channel] = None
             elif kind == "delta" and isinstance(frame.get("changes"), dict):
                 held_one = self._single.get(channel)
                 if held_one is not None:

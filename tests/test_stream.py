@@ -76,6 +76,18 @@ def test_state_list_channel_snapshot_fixture_delta_leave() -> None:
     assert s.subscribe_frames() == [{"type": "subscribe", "channel": "livescores", "lastSeq": 14}]
 
 
+def test_state_removed_frame_drops_the_fixture() -> None:
+    # The source deleted the fixture (2026-12-14): it leaves the list; its fixture channel holds nothing.
+    s = StreamState(["livescores", "fixture:2"])
+    s.handle(snapshot("livescores", 10, [fx(1), fx(2)]))
+    s.handle(snapshot("fixture:2", 5, fx(2)))
+    removed = {"type": "removed", "ts": 1, "id": 2, "sport": "football", "reason": "source_removed"}
+    assert s.handle({**removed, "channel": "livescores", "seq": 11}) == []
+    assert s.handle({**removed, "channel": "fixture:2", "seq": 6}) == []
+    assert sorted(s.fixtures("livescores")) == [1]
+    assert s.single("fixture:2") is None
+
+
 def test_state_team_channel_is_a_list() -> None:
     # team:{id} (2026-11-04) holds fixtures like league:{id}.
     s = StreamState(["team:42"])

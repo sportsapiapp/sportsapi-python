@@ -151,6 +151,8 @@ __all__ = [
     "FightDiscipline",
     "FightMethod",
     "FightResult",
+    "FightState",
+    "FightStateKind",
     "FighterCareerStatistics",
     "FighterRecord",
     "FinishType",
@@ -158,6 +160,7 @@ __all__ = [
     "FixtureCounts",
     "FixtureLevel",
     "FixturePatch",
+    "FixtureRemovedReason",
     "FixtureSummary",
     "FixturesAveragePositionsMeta",
     "FixturesAveragePositionsResponse",
@@ -560,6 +563,7 @@ __all__ = [
     "RefereesFixturesResponse",
     "RefereesGetMeta",
     "RefereesGetResponse",
+    "RemovedFixture",
     "RosterStatus",
     "Round",
     "Rounds",
@@ -819,6 +823,7 @@ __all__ = [
     "WsRaceResults",
     "WsRaceSessions",
     "WsRallyEvent",
+    "WsRemoved",
     "WsScoutSpots",
     "WsShotmap",
     "WsSnapshot",
@@ -833,6 +838,7 @@ __all__ = [
 
 Side: TypeAlias = Literal["home", "away"]
 Winner: TypeAlias = Literal["home", "away", "draw"]
+TeamGender: TypeAlias = Literal["male", "female", "mixed"]
 StatusType: TypeAlias = Literal[
     "notstarted", "inprogress", "interrupted", "willcontinue", "postponed", "canceled", "finished"
 ]
@@ -868,6 +874,7 @@ FightMethod: TypeAlias = Literal[
 ]
 MatchDiscipline: TypeAlias = Literal["singles", "doubles", "team"]
 FightDiscipline: TypeAlias = Literal["mma", "boxing", "kickboxing", "muayThai", "grappling", "other"]
+FightStateKind: TypeAlias = Literal["distance", "grapple", "groundGrapple", "ground", "pause", "unknown"]
 SurfaceType: TypeAlias = Literal["hard", "clay", "grass", "carpet", "other"]
 TossDecision: TypeAlias = Literal["bat", "bowl"]
 FightCardSection: TypeAlias = Literal["mainCard", "prelims", "earlyPrelims", "other"]
@@ -875,7 +882,8 @@ TimeoutType: TypeAlias = Literal["team", "challenge", "other"]
 DownPlayType: TypeAlias = Literal["scrimmage", "kickoff", "conversion", "freeKick", "other"]
 EsportsPeriodScores: TypeAlias = Literal["gamesWon", "inGame"]
 FixtureLevel: TypeAlias = Literal["topCompetitions", "pro", "contributor", "youth", "other"]
-LiveWireKind: TypeAlias = Literal["score", "redCard", "kickoff", "period", "break", "finished"]
+LiveWireKind: TypeAlias = Literal["score", "redCard", "kickoff", "period", "break", "finished", "removed"]
+FixtureRemovedReason: TypeAlias = Literal["source_removed"]
 Position: TypeAlias = Literal[
     "goalkeeper",
     "defender",
@@ -962,6 +970,7 @@ InjuryStatus: TypeAlias = Literal[
     "outForSeason",
     "injuredReserve",
     "physicallyUnableToPerform",
+    "nonFootballInjury",
     "dayToDay",
     "doubtful",
     "questionable",
@@ -1164,7 +1173,6 @@ CsRoundOutcome: TypeAlias = Literal["elimination", "bombDefused", "bombExploded"
 CsSide: TypeAlias = Literal["ct", "t"]
 EsportsStartingSide: TypeAlias = Literal["ct", "t", "radiant", "dire"]
 BatterState: TypeAlias = Literal["out", "notOut", "batting", "didNotBat", "retiredHurt", "other"]
-TeamGender: TypeAlias = Literal["male", "female", "mixed"]
 TeamKind: TypeAlias = Literal["team", "individual", "pair"]
 Handedness: TypeAlias = Literal["right", "left", "ambidextrous"]
 DetailedPosition: TypeAlias = Literal[
@@ -1268,7 +1276,9 @@ PlayerCharacteristic: TypeAlias = Literal[
     "highPressing",
     "other",
 ]
-SeasonStatsType: TypeAlias = Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw"]
+SeasonStatsType: TypeAlias = Literal[
+    "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"
+]
 DraftStatus: TypeAlias = Literal["closed", "other"]
 OddsMarketKind: TypeAlias = Literal[
     "result",
@@ -1608,7 +1618,7 @@ WsErrorCode: TypeAlias = Literal[
 ]
 
 PeriodKey: TypeAlias = "str"
-WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsUnsubscribed | WsPing | WsPong | WsError"
+WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsUnsubscribed | WsPing | WsPong | WsError"
 
 
 class Country(TypedDict):
@@ -1639,6 +1649,13 @@ class TeamRef(TypedDict):
     code: str | None
     #: Logo on our CDN; null when the team has no image.
     image: str | None
+    #: Men’s, women’s or mixed; null when the source does not say.
+    gender: TeamGender | None
+    #: True for a national side, false for a club; null when the source does not say.
+    national: bool | None
+    #: Country the team represents / is based in (its `code`, name and flag, as on /v2/teams/{id}); null
+    #: when the source names none.
+    country: Country | None
 
 
 class LeagueRef(TypedDict):
@@ -1885,6 +1902,17 @@ class Durations(TypedDict):
     totalSeconds: int | None
 
 
+class FightState(TypedDict):
+    """MMA / boxing in a round: where the fight is now, as the source tracks it (since 2026-12-14)."""
+
+    #: Where the fight is: apart (distance), in a standing grapple, grappling on the ground, on the ground,
+    #: or paused.
+    state: FightStateKind
+    #: The fighter in control of a grapple (the source names the corner; its red corner is the home
+    #: fighter); null when the state names none (distance, ground, pause).
+    side: Side | None
+
+
 class FightResult(TypedDict):
     """MMA / boxing: how a finished fight was decided."""
 
@@ -2073,13 +2101,13 @@ class MatchFormat(TypedDict):
 
 
 class SeasonRecord(TypedDict):
-    """A team’s win-loss record in its season."""
+    """A team’s win-loss record in its season, or a fighter’s professional record (MMA)."""
 
     #: Wins.
     wins: int
     #: Losses.
     losses: int
-    #: Ties (NFL); null where the sport has none.
+    #: Ties (NFL); a fighter’s draws (MMA, always a number); null where the sport has none.
     draws: int | None
     #: Ice hockey (NHL): overtime + shoot-out losses, the OTL of W-L-OTL ("15-5-2" = 15 wins, 5 regulation
     #: losses, 2 OTL).
@@ -2116,7 +2144,7 @@ class Fixture(TypedDict):
     #: The round, when the competition has rounds.
     round: Round | None
     #: US leagues (NFL, NBA, NHL): the home side’s season record going into / during this game, as
-    #: broadcasters show it next to the team ("9-4"; NHL W-L-OTL "15-5-2"); null elsewhere.
+    #: broadcasters show it next to the team ("9-4"; NHL W-L-OTL "15-5-2").
     homeRecord: SeasonRecord | None
     #: The same for the away side.
     awayRecord: SeasonRecord | None
@@ -2194,6 +2222,10 @@ class Fixture(TypedDict):
     battingSide: Side | None
     #: MMA / boxing: method, round and time of the finish.
     fightResult: FightResult | None
+    #: MMA / boxing in a round: where the fight is now (distance, a grapple and who controls it, the
+    #: ground, a pause), as the source tracks it — on /fixtures/{id}, the lists (livescores, date and
+    #: league lists) and the WebSocket.
+    fightState: FightState | None
     #: Combat sports (sport `mma`, which also carries boxing, kickboxing and Muay Thai cards): the
     #: discipline of this fight, when the source tags it.
     fightDiscipline: FightDiscipline | None
@@ -2373,6 +2405,9 @@ class FixturePatch(TypedDict):
     #: MMA / boxing: the method, round and time of the finish, sent whole once the source has it — usually
     #: in a delta after the finishing one (the source publishes it ~20–60 s after the winner).
     fightResult: NotRequired[FightResult | None]
+    #: MMA / boxing: where the fight is now, sent whole when it changed; null = no state (between rounds,
+    #: at the finish).
+    fightState: NotRequired[FightState | None]
     #: A pair’s players (tennis doubles, padel), sent whole when they changed — the source can fill or
     #: reorder them with the final result.
     homeMembers: NotRequired[list[TeamRef] | None]
@@ -2437,6 +2472,18 @@ class LiveWireEvent(TypedDict):
     #: true on a `score` moment where a side’s score went DOWN against the fixture’s previous moment: the
     #: source took a score back (a disallowed goal, a corrected point).
     correction: bool
+
+
+class RemovedFixture(TypedDict):
+    """
+    A fixture the source deleted (/v2/fixtures/changed `meta.removed`, since 2026-12-14): drop it from what you hold. Should the source bring it back, it is listed as a fixture again at its next change.
+    """
+
+    #: Our fixture id; /v2/fixtures/{id} answers 404 “the source removed this fixture”.
+    id: int
+    #: When we recorded the removal.
+    removedAt: str
+    reason: FixtureRemovedReason
 
 
 class LineupPlayer(TypedDict):
@@ -2505,8 +2552,8 @@ class MissingPlayer(TypedDict):
     #: Expected return, when known.
     expectedReturnAt: str | None
     #: American football (NFL): his status on the league’s injury report — out, questionable,
-    #: injuredReserve, physicallyUnableToPerform (the values seen); finer than `availability` (a player on
-    #: injured reserve and one ruled out for this game are …
+    #: injuredReserve, physicallyUnableToPerform, nonFootballInjury (the values seen); finer than
+    #: `availability` (a player on injured reserve and one ruled out…
     injuryStatus: InjuryStatus | None
 
 
@@ -3272,6 +3319,11 @@ class Points(TypedDict):
     atBats: list[AtBat]
     #: Darts: sets → legs → visits, in order.
     darts: list[DartsSet]
+    #: Tennis and rally sports: who won the latest point listed — tennis: the last point of the latest game
+    #: that has one, rally sports: the latest rally.
+    lastPointWinner: Side | None
+    #: Tennis: the server of the latest game listed (the game in play while the match is).
+    serving: Side | None
 
 
 class Umpire(TypedDict):
@@ -3789,6 +3841,13 @@ class MotorsportDriverRef(TypedDict):
     code: str | None
     #: Logo on our CDN; null when the team has no image.
     image: str | None
+    #: Men’s, women’s or mixed; null when the source does not say.
+    gender: TeamGender | None
+    #: True for a national side, false for a club; null when the source does not say.
+    national: bool | None
+    #: Country the team represents / is based in (its `code`, name and flag, as on /v2/teams/{id}); null
+    #: when the source names none.
+    country: Country | None
     #: The driver’s race number as the constructor’s list gives it (e.g. 93); null when the source gives
     #: none, and on teams stored before 2026-12-12 until their next refresh.
     racingNumber: int | None
@@ -3827,10 +3886,14 @@ class TeamDetail(TypedDict):
     code: str | None
     #: Logo on our CDN; null when the team has no image.
     image: str | None
-    #: Sport slug.
-    sport: str | None
+    #: Men’s, women’s or mixed; null when the source does not say.
+    gender: TeamGender | None
+    #: True for a national side, false for a club; null when the source does not say.
+    national: bool | None
     #: Country the team represents / is based in.
     country: Country | None
+    #: Sport slug.
+    sport: str | None
     #: Home venue.
     venue: Venue | None
     #: Kit colours as #rrggbb; null when the source has none of its own (it sends a placeholder blue for
@@ -3842,10 +3905,6 @@ class TeamDetail(TypedDict):
     #: The full name where the source gives one beside `name` — an individual competitor’s "Last, First"
     #: (table tennis "Neborak, Dmytro" for "Neborak D.", snooker players); null otherwise.
     fullName: str | None
-    #: Men’s, women’s or mixed; null when the source does not say.
-    gender: TeamGender | None
-    #: True for a national side, false for a club; null when the source does not say.
-    national: bool | None
     #: A team, one competitor of an individual sport, or a doubles pair; null when the source does not say.
     kind: TeamKind | None
     #: The current manager / head coach, when the source names one.
@@ -5410,7 +5469,7 @@ class PlayerFixture(TypedDict):
     #: The round, when the competition has rounds.
     round: Round | None
     #: US leagues (NFL, NBA, NHL): the home side’s season record going into / during this game, as
-    #: broadcasters show it next to the team ("9-4"; NHL W-L-OTL "15-5-2"); null elsewhere.
+    #: broadcasters show it next to the team ("9-4"; NHL W-L-OTL "15-5-2").
     homeRecord: SeasonRecord | None
     #: The same for the away side.
     awayRecord: SeasonRecord | None
@@ -5488,6 +5547,10 @@ class PlayerFixture(TypedDict):
     battingSide: Side | None
     #: MMA / boxing: method, round and time of the finish.
     fightResult: FightResult | None
+    #: MMA / boxing in a round: where the fight is now (distance, a grapple and who controls it, the
+    #: ground, a pause), as the source tracks it — on /fixtures/{id}, the lists (livescores, date and
+    #: league lists) and the WebSocket.
+    fightState: FightState | None
     #: Combat sports (sport `mma`, which also carries boxing, kickboxing and Muay Thai cards): the
     #: discipline of this fight, when the source tags it.
     fightDiscipline: FightDiscipline | None
@@ -6276,8 +6339,9 @@ class RankingRow(TypedDict):
     league: LeagueRef | None
     #: The country of the team, competitor or (UEFA countries) the ranked country; null when unknown.
     country: Country | None
-    #: The ranked team’s or competitor’s last match as the source lists it on the table (tennis players,
-    #: fighters; since 2026-12-13 also the tables other than MMA); null when the source gives none.
+    #: MMA: the fighter’s last fight — the newest of the source’s record, the league’s recent finished
+    #: fights and, when both are older than those, the fighter’s own recent fights; null in other rankings
+    #: (the source’s last match on its tennis tabl…
     lastFixture: Fixture | None
     #: Live tennis rankings: the points the player would have after winning the next match; null elsewhere.
     pointsIfNextWin: float | None
@@ -8190,6 +8254,24 @@ class WsFixture(TypedDict):
     data: Fixture
 
 
+class WsRemoved(TypedDict):
+    """
+    The fixture no longer exists: the source deleted it (a duplicate it created by mistake, an event it withdrew). Drop it — /v2/fixtures/{id} answers 404 “the source removed this fixture” from now on. Sent on fixture:{id}, and on livescores / sport:{slug} / league:{id} / team:{id} when the fixture was in the channel’s set. The same deletion is the `fixture.removed` webhook, a `removed` moment on /v2/livescores/wire and an entry in /v2/fixtures/changed `meta.removed`. Should the source bring the event back, it re-enters like any fixture: a `fixture` frame on the lists, a delta with its whole status on fixture:{id}. Since 2026-12-14.
+    """
+
+    type: Literal["removed"]
+    channel: str
+    #: Previous seq + 1 on this channel (shared with the deltas).
+    seq: int
+    #: Server time, Unix milliseconds.
+    ts: int
+    #: Our fixture id.
+    id: int
+    #: Sport slug of the fixture.
+    sport: str
+    reason: FixtureRemovedReason
+
+
 class WsSubscribed(TypedDict):
     """
     Confirms a subscribe that did not send a snapshot: a `lastSeq` replay (after the replayed frames), or a second subscribe to a channel you are already on.
@@ -9310,6 +9392,7 @@ class FixturesChangedMeta(TypedDict, total=False):
     hasNextPage: bool
     nextCursor: str | None
     historyFrom: str
+    removed: list[RemovedFixture]
     media: str | None
 
 
