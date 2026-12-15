@@ -26,7 +26,9 @@ __all__ = [
     "AgencyContractKind",
     "AgencyDetail",
     "AgencyFeaturedPlayer",
+    "AgencyHighlightKind",
     "AgencyPlayer",
+    "AgencyPlayerHighlight",
     "AgencySeasonPlayer",
     "AgencyTransfer",
     "AgencyTransferTag",
@@ -597,6 +599,9 @@ __all__ = [
     "SeriesGetResponse",
     "SeriesListMeta",
     "SeriesListResponse",
+    "SeriesOdds",
+    "SeriesOddsMeta",
+    "SeriesOddsResponse",
     "SeriesRaceColumn",
     "SeriesRaceResult",
     "SeriesRaceStandings",
@@ -744,6 +749,7 @@ __all__ = [
     "TimelineDarts",
     "TimelineEvent",
     "TimelineFreeThrow",
+    "TimelineIceHockey",
     "TimelineOp",
     "TimelineTableTennis",
     "TimeoutType",
@@ -1241,6 +1247,7 @@ TransferType: TypeAlias = Literal[
 AgencyTransferTag: TypeAlias = Literal[
     "fee", "freeTransfer", "loan", "endOfLoan", "freeAgent", "undisclosed", "other"
 ]
+AgencyHighlightKind: TypeAlias = Literal["contract", "injury", "teamOfTheWeek", "other"]
 AgencyContractKind: TypeAlias = Literal["dated", "loan", "freeAgent"]
 StandingsScoreUnit: TypeAlias = Literal["goals", "points", "runs", "sets", "maps", "frames", "legs"]
 SearchType: TypeAlias = Literal[
@@ -1329,6 +1336,8 @@ RaceOddsMarketKind: TypeAlias = Literal[
     "bothCarsPoints",
     "bothCarsPodium",
     "fastestInPractice",
+    "champion",
+    "championConstructor",
     "other",
 ]
 LeagueOddsMarketKind: TypeAlias = Literal["winner", "other"]
@@ -1856,7 +1865,7 @@ class ScoreSide(TypedDict):
 
 class Clock(TypedDict):
     """
-    The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true, from the later of playedAt and runningUpdatedAt (a restart carries no new reading). Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled; since 2026-11-29); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s, 2026-11-29): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt).
+    The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true, from the later of playedAt and runningUpdatedAt (a restart carries no new reading). Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null; in play, a match the source sends no clock for, in any sport, has a clock with only its fixed fields (periodCount, period lengths) when the source gives the match’s defaults (table tennis, since 2026-12-15): on GET /v2/fixtures/{id} and its WebSocket deltas; lists may keep it null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled; since 2026-11-29); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s, 2026-11-29): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt).
     """
 
     #: When the current period’s clock started.
@@ -2163,6 +2172,10 @@ class Fixture(TypedDict):
     #: minutes and it started longer ago than the sport can last — or (football) it has sat at halftime,
     #: awaiting extra time or extra-time halftime with…
     stale: bool
+    #: True for a match the source still shows in play long after its start time — more than 2 days, or its
+    #: sport’s longest match plus a day where that is longer (cricket: 7 days) — one it left open and will
+    #: not close (an MMA bout "Awaiting annou…
+    abandonedAtSource: bool
     #: The part of the season the fixture is filed under, as the source names it, when that differs from
     #: the league’s name: a qualifying event ("UK Championship Qualifiers 2026", "Yokohama, Japan,
     #: Qualifying"), a phase ("NWSL, Playoffs", "NCAA Me…
@@ -3132,9 +3145,11 @@ class PointSet(TypedDict):
 
     #: The set: period1, period2, …
     period: PeriodKey
-    #: Home games (tennis) or points (rally sports) in the set — the last score listed.
+    #: Home games (tennis) or points (rally sports) in the set: the fixture’s live score of the set (its
+    #: homeScore.periods), so it moves with every point; the last score listed when the fixture has none
+    #: for the set.
     homeScore: int | None
-    #: Away games / points in the set.
+    #: Away games / points in the set (as homeScore).
     awayScore: int | None
     #: Tennis: the games in order.
     games: list[TennisGame]
@@ -3387,7 +3402,7 @@ class MatchManagers(TypedDict):
 
 class Weather(TypedDict):
     """
-    Baseball and football: the weather at the venue (the source reports it for these sports only — football since 2026-11-23, and not for every match; other sports answer an empty list). Metric units — the source’s figures are converted from °F and mph (14.44 °C = 58 °F, 8.05 km/h = 5 mph). A roofed stadium reports the outside weather too.
+    Baseball, football and American football: the weather at the venue (the source reports it for these sports only — football since 2026-11-23, American football since 2026-12-15, and not for every match; other sports answer an empty list). Metric units — the source’s figures are converted from °F and mph (14.44 °C = 58 °F, 8.05 km/h = 5 mph). A roofed stadium reports the outside weather too.
     """
 
     #: Observations and forecasts, as the source lists them (observation first); empty when it has none,
@@ -4165,6 +4180,21 @@ class AgencyPlayer(TypedDict):
     marketValue: Money | None
 
 
+class AgencyPlayerHighlight(TypedDict):
+    """
+    The one thing the source highlights on an agency’s featured player: his contract end, an injury, or a team-of-the-week place. Since 2026-12-15.
+    """
+
+    #: What is highlighted; the other fields are filled for their kind only.
+    kind: AgencyHighlightKind
+    #: contract: the day his contract ends (UTC); null for the other kinds.
+    contractUntil: str | None
+    #: injury: his current injury; null for the other kinds.
+    injury: Injury | None
+    #: teamOfTheWeek: the league whose latest team of the week he made; null for the other kinds.
+    league: LeagueRef | None
+
+
 class AgencyFeaturedPlayer(TypedDict):
     """One of an agency’s featured players, with his season figures."""
 
@@ -4191,6 +4221,9 @@ class AgencyFeaturedPlayer(TypedDict):
     interceptions: int | None
     #: Average rating.
     rating: float | None
+    #: What the source highlights on him ("Contract until Jun 2027", an injury, "Team of the Week · Ligue
+    #: 1"); null when it highlights nothing, and on profiles stored before 2026-12-15 until read again.
+    highlight: AgencyPlayerHighlight | None
 
 
 class AgencySeasonPlayer(TypedDict):
@@ -4672,6 +4705,10 @@ class ManagerProfile(TypedDict):
     preferredFormation: str | None
     #: The team he manages now; null when without a job.
     team: TeamRef | None
+    #: Every team he manages now, as the source lists them: his club first, then a national team he also
+    #: coaches (a club coach who leads his country too); [] when without a job; on profiles stored before
+    #: 2026-12-15, `team` alone until read again.
+    teams: list[TeamRef]
     #: Career results over every job the source covers.
     career: ManagerRecord | None
     #: The manager’s own playing career as a player profile (/v2/players/{id}), when the source links one
@@ -5408,7 +5445,9 @@ class RatingBreakdown(TypedDict):
 
 
 class PlayerStatistics(TypedDict):
-    """A player’s statistics for one league, season and type."""
+    """
+    A player’s statistics for one league, season and type. Where the source keeps none for the league and season, built from the player’s lineup statistics of its finished fixtures (meta.source "lineups", since 2026-12-15): the keys are then the lineup statistics’ keys (LineupPlayer.statistics) plus appearances and averageRating, ratingBreakdown null; meta.teamFixtures, meta.teamFixturesWithLineups and meta.partial say how many of the team’s finished fixtures they could count.
+    """
 
     team: TeamRef | None
     #: Season totals and averages — v2 keys, the same as the per-match statistic for the same quantity
@@ -5488,6 +5527,10 @@ class PlayerFixture(TypedDict):
     #: minutes and it started longer ago than the sport can last — or (football) it has sat at halftime,
     #: awaiting extra time or extra-time halftime with…
     stale: bool
+    #: True for a match the source still shows in play long after its start time — more than 2 days, or its
+    #: sport’s longest match plus a day where that is longer (cricket: 7 days) — one it left open and will
+    #: not close (an MMA bout "Awaiting annou…
+    abandonedAtSource: bool
     #: The part of the season the fixture is filed under, as the source names it, when that differs from
     #: the league’s name: a qualifying event ("UK Championship Qualifiers 2026", "Yokohama, Japan,
     #: Qualifying"), a phase ("NWSL, Playoffs", "NCAA Me…
@@ -5748,11 +5791,11 @@ class RaceOddsChoice(TypedDict):
 
 
 class RaceOddsMarket(TypedDict):
-    """One betting market of a race weekend."""
+    """One betting market of a race weekend or of a series season."""
 
-    #: Stable key of the market within its race: `kind`, then `:practice{n}` for a practice ("winner",
-    #: "fastestInPractice:practice2"); `other` markets add the label ("other:top-6-finish"); the in-play
-    #: copy of a market listed twice ends in `:live`…
+    #: Stable key of the market within its race or series season: `kind`, then `:practice{n}` for a
+    #: practice ("winner", "fastestInPractice:practice2"); `other` markets add the label
+    #: ("other:top-6-finish"); the in-play copy of a market listed twic…
     key: str
     kind: RaceOddsMarketKind
     #: The bookmaker’s name for the market ("To Win Outright", "Fastest In Practice 1").
@@ -5776,6 +5819,22 @@ class RaceOdds(TypedDict):
     updatedAt: str | None
     #: Every market the bookmaker lists for the race weekend — the race, qualifying and the practices — in
     #: its order.
+    markets: list[RaceOddsMarket]
+
+
+class SeriesOdds(TypedDict):
+    """
+    Outright betting odds of a series season (motorsport): who wins the drivers’ and the constructors’ championship, one bookmaker’s opening and current prices (through our data source; the odds carry no bookmaker identity). Since 2026-12-15. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    """
+
+    #: Our series id.
+    seriesId: int
+    #: Our season id.
+    seasonId: int
+    #: When we last read these prices (the source gives no time of its own); null when there are none.
+    updatedAt: str | None
+    #: The season’s outright markets in the bookmaker’s order — the drivers’ (`champion`) and the
+    #: constructors’ (`championConstructor`) championship.
     markets: list[RaceOddsMarket]
 
 
@@ -8102,6 +8161,16 @@ class TimelineBasketball(TypedDict):
     playerPosition: str | None
 
 
+class TimelineIceHockey(TypedDict):
+    """
+    Ice hockey detail of a timeline event (since 2026-12-15): the position of the player it names. Null on events naming no player or one without a position.
+    """
+
+    #: The position of the event’s player (`player`: the scorer on a goal) as the source abbreviates it
+    #: (“C”, “LW”, “RW”, “D”, “G”).
+    playerPosition: str
+
+
 class TimelineEvent(TypedDict):
     """
     One event of the match timeline (basketball, ice hockey, darts; football and tennis since 2026-11-23; table tennis since 2026-11-24): shots with their location, saves, penalties, goals, set pieces, periods; in darts every dart and visit. Live since 2026-11-13, about 5 seconds after it happens (football and tennis about 1–2 seconds; the tracking:{id} timelineEvent frame); the source may revise or withdraw an event later. Withdrawn events are left out, and so is a football goal a VAR review overturned (the source keeps it; since 2026-11-28). A goal, period score, timeout, card, penalty or injury row the source posts again at the same second with the same content (and, where it has one, the same player) appears once (since 2026-11-29). A match end the source posts again with the same content and no period start between appears once too (since 2026-11-30). Football and tennis timelines are recorded live only: a match not recorded live has none.
@@ -8162,6 +8231,10 @@ class TimelineEvent(TypedDict):
     #: outcome, the player’s position (since 2026-12-12); null in other sports and on basketball events
     #: without them.
     basketball: TimelineBasketball | None
+    #: Ice hockey: the position of the player the event names, as the source’s tracker prints it after the
+    #: name (since 2026-12-15); null in other sports and on ice hockey events naming no player or one
+    #: without a position.
+    iceHockey: TimelineIceHockey | None
 
 
 class TrackingSnapshot(TypedDict):
@@ -10606,6 +10679,11 @@ class PlayersStatisticsMeta(TypedDict, total=False):
     league: int
     season: int
     type: str
+    source: Literal["source", "lineups"]
+    fixtures: int
+    teamFixtures: int
+    teamFixturesWithLineups: int
+    partial: bool
     media: str | None
 
 
@@ -11829,6 +11907,22 @@ class SeriesStandingsResponse(TypedDict):
 
     data: list[SeriesStandingsRow]
     meta: NotRequired[SeriesStandingsMeta]
+
+
+class SeriesOddsMeta(TypedDict, total=False):
+    """``meta`` of ``series.odds``."""
+
+    season: int
+    team: int
+    count: int
+    media: str | None
+
+
+class SeriesOddsResponse(TypedDict):
+    """The answer of ``series.odds``: ``data`` and ``meta``."""
+
+    data: SeriesOdds
+    meta: NotRequired[SeriesOddsMeta]
 
 
 class ExportsListMeta(TypedDict, total=False):

@@ -137,6 +137,7 @@ from .types import (
     SearchQueryResponse,
     SeriesGetResponse,
     SeriesListResponse,
+    SeriesOddsResponse,
     SeriesRacesResponse,
     SeriesRaceStandingsResponse,
     SeriesSeasonsResponse,
@@ -1368,8 +1369,8 @@ class FixturesResource(SyncResource):
 
     def weather(self, id: int) -> FixturesWeatherResponse:
         """
-        Baseball: the weather at the ballpark (observation, then forecast), metric units. Other
-        sports: 200 with an empty list.
+        Baseball, football and American football: the weather at the venue (observation, then
+        forecast), metric units. Other sports: 200 with an empty list.
 
         Args:
             id: Our numeric id.
@@ -2512,8 +2513,8 @@ class AsyncFixturesResource(AsyncResource):
 
     async def weather(self, id: int) -> FixturesWeatherResponse:
         """
-        Baseball: the weather at the ballpark (observation, then forecast), metric units. Other
-        sports: 200 with an empty list.
+        Baseball, football and American football: the weather at the venue (observation, then
+        forecast), metric units. Other sports: 200 with an empty list.
 
         Args:
             id: Our numeric id.
@@ -8896,6 +8897,29 @@ class SeriesResource(SyncResource):
             ),
         )
 
+    def odds(self, id: int, *, season: int | None = None, team: int | None = None) -> SeriesOddsResponse:
+        """
+        Outright betting odds of a series season (motorsport): who wins the drivers’ (`champion`)
+        and the constructors’ (`championConstructor`) championship, one bookmaker’s opening and
+        current prices. team= keeps one driver’s or constructor’s own choice (a driver / team page).
+        Empty when it prices none (most series, cycling, a finished season). Business and up. 18+ ·
+        Gamble responsibly. Since 2026-12-15. Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/series/{id}/seasons.
+            team: A driver or constructor id (as in /v2/series/{id}/standings): only its own choice,
+            in the markets that list it.
+
+        ``GET /v2/series/{id}/odds`` (``series.odds``)
+        """
+        return cast(
+            "SeriesOddsResponse",
+            self._client._request(
+                "GET", f"/v2/series/{path_segment(id)}/odds", query={"season": season, "team": team}
+            ),
+        )
+
 
 class AsyncSeriesResource(AsyncResource):
     """``series`` operations (async)."""
@@ -9003,6 +9027,31 @@ class AsyncSeriesResource(AsyncResource):
             "SeriesStandingsResponse",
             await self._client._arequest(
                 "GET", f"/v2/series/{path_segment(id)}/standings", query={"season": season, "type": type}
+            ),
+        )
+
+    async def odds(
+        self, id: int, *, season: int | None = None, team: int | None = None
+    ) -> SeriesOddsResponse:
+        """
+        Outright betting odds of a series season (motorsport): who wins the drivers’ (`champion`)
+        and the constructors’ (`championConstructor`) championship, one bookmaker’s opening and
+        current prices. team= keeps one driver’s or constructor’s own choice (a driver / team page).
+        Empty when it prices none (most series, cycling, a finished season). Business and up. 18+ ·
+        Gamble responsibly. Since 2026-12-15. Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/series/{id}/seasons.
+            team: A driver or constructor id (as in /v2/series/{id}/standings): only its own choice,
+            in the markets that list it.
+
+        ``GET /v2/series/{id}/odds`` (``series.odds``)
+        """
+        return cast(
+            "SeriesOddsResponse",
+            await self._client._arequest(
+                "GET", f"/v2/series/{path_segment(id)}/odds", query={"season": season, "team": team}
             ),
         )
 
