@@ -35,6 +35,14 @@ def snapshot(channel: str, seq: int, data: Any) -> dict[str, Any]:
     return {"type": "snapshot", "channel": channel, "seq": seq, "ts": 1, "data": data}
 
 
+def subscribed(channel: str, seq: int) -> dict[str, Any]:
+    return {"type": "subscribed", "channel": channel, "seq": seq, "ts": 1, "replayed": 0}
+
+
+def scout_snapshot(channel: str, data: Any) -> dict[str, Any]:
+    return {"type": "scoutSnapshot", "channel": channel, "ts": 1, "data": data}
+
+
 def delta(channel: str, seq: int, i: int, changes: dict[str, Any]) -> dict[str, Any]:
     return {
         "type": "delta",
@@ -135,6 +143,42 @@ def test_state_odds_channel_merges_by_market_key() -> None:
         "updatedAt": "t1",
         "markets": [{"key": "winner", "suspended": True}, {"key": "winner:live"}],
     }
+
+
+def test_state_scout_channels_keep_one_entry_per_fixture() -> None:
+    s = StreamState(["scoutScores", "scoutScore:7"])
+    score = {
+        "home": {"current": 0, "period": 3, "point": "30"},
+        "away": {"current": 0, "period": 2, "point": "40"},
+    }
+    # The state: ``subscribed`` gives the seq, a seq-less ``scoutSnapshot`` the values (2026-12-16).
+    s.handle(subscribed("scoutScores", 3))
+    s.handle(
+        scout_snapshot(
+            "scoutScores",
+            [
+                {"id": 7, "sport": "tennis", "scoutScore": score},
+                {"id": 8, "sport": "tennis", "scoutScore": score},
+            ],
+        )
+    )
+    s.handle(subscribed("scoutScore:7", 9))
+    s.handle(scout_snapshot("scoutScore:7", {"id": 7, "sport": "tennis", "scoutScore": score}))
+    later = {**score, "home": {"current": 0, "period": 3, "point": "40"}}
+    frame = {"type": "scoutScore", "ts": 1, "id": 7, "sport": "tennis", "scoutScore": later}
+    assert s.handle({**frame, "channel": "scoutScores", "seq": 4}) == []
+    assert s.handle({**frame, "channel": "scoutScores", "seq": 5, "id": 8, "scoutScore": None}) == []
+    assert s.handle({**frame, "channel": "scoutScore:7", "seq": 10}) == []
+    assert s.fixtures("scoutScores") == {7: {"id": 7, "sport": "tennis", "scoutScore": later}}
+    assert s.fixtures("scoutScore:7") == {7: {"id": 7, "sport": "tennis", "scoutScore": later}}
+    # A gap: one resync, answered by subscribed + scoutSnapshot; the frames then count on without another.
+    gap = {**frame, "channel": "scoutScores", "seq": 8}
+    assert s.handle(gap) == [{"type": "resync", "channel": "scoutScores"}]
+    assert s.handle(subscribed("scoutScores", 8)) == []
+    assert s.handle(scout_snapshot("scoutScores", [{"id": 9, "sport": "tennis", "scoutScore": score}])) == []
+    assert s.handle({**frame, "channel": "scoutScores", "seq": 9, "id": 9}) == []
+    assert s.fixtures("scoutScores") == {9: {"id": 9, "sport": "tennis", "scoutScore": later}}
+    assert s.last_seq["scoutScores"] == 9
 
 
 def test_state_tracking_channel_appends_ball_and_events_by_key() -> None:

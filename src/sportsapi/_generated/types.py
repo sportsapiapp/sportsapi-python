@@ -397,11 +397,17 @@ __all__ = [
     "Odds",
     "OddsChange",
     "OddsChoice",
+    "OddsChoiceRefs",
+    "OddsEventRef",
     "OddsListMeta",
     "OddsListResponse",
     "OddsMarket",
     "OddsMarketKind",
+    "OddsMarketRef",
+    "OddsMarketRefs",
     "OddsOutcome",
+    "OddsProviderRefs",
+    "OddsSelectionRef",
     "OddsSettledBy",
     "OddsSettlement",
     "OvalTrackType",
@@ -575,6 +581,9 @@ __all__ = [
     "ScorecardBatter",
     "ScorecardBowler",
     "ScorecardInnings",
+    "ScoutScore",
+    "ScoutScoreEntry",
+    "ScoutScoreSide",
     "ScoutSpot",
     "ScoutSpots",
     "SearchFixture",
@@ -830,6 +839,8 @@ __all__ = [
     "WsRaceSessions",
     "WsRallyEvent",
     "WsRemoved",
+    "WsScoutScore",
+    "WsScoutSnapshot",
     "WsScoutSpots",
     "WsShotmap",
     "WsSnapshot",
@@ -1627,7 +1638,7 @@ WsErrorCode: TypeAlias = Literal[
 ]
 
 PeriodKey: TypeAlias = "str"
-WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsUnsubscribed | WsPing | WsPong | WsError"
+WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsScoutSnapshot | WsScoutScore | WsUnsubscribed | WsPing | WsPong | WsError"
 
 
 class Country(TypedDict):
@@ -1861,6 +1872,46 @@ class ScoreSide(TypedDict):
     hits: int | None
     #: Baseball: errors (the E of the R/H/E line).
     errors: int | None
+
+
+class ScoutScoreSide(TypedDict):
+    """One side of a ScoutScore."""
+
+    #: As ScoreSide.current: sets won (tennis).
+    current: int | None
+    #: The score in the period in play (`ScoutScore.period`), as ScoreSide.periods holds it for that key:
+    #: games in the current set (tennis).
+    period: int | None
+    #: As ScoreSide.point: tennis "0" | "15" | "30" | "40" | "A", tie-break points as numbers ("0"–"N").
+    point: str | None
+
+
+class ScoutScore(TypedDict):
+    """
+    Enterprise: the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Each change is served by whichever arrives first, the scout feed or the canonical score; once the canonical score reaches it, the two agree. A corrected change (the scout takes it back, or the canonical score has not reached it within 30 seconds) is sent again at the canonical value. Values are copied from the scout rows, never computed; a part a row does not carry is the last value a complete row of the same game gave, or null. Since 2026-12-16; tennis.
+    """
+
+    home: ScoutScoreSide
+    away: ScoutScoreSide
+    #: The period in play (period1 = the first set), keyed like ScoreSide.periods.
+    period: PeriodKey | None
+    #: The side serving.
+    serving: Side | None
+    #: When the change happened: the scout row’s own time, or, for a value taken from the canonical score,
+    #: when we took it.
+    at: str
+
+
+class ScoutScoreEntry(TypedDict):
+    """
+    One in-play fixture’s scout score (the scoutSnapshot frames of scoutScores / scoutScore:{id}). Since 2026-12-16.
+    """
+
+    #: Our fixture id.
+    id: int
+    #: Sport slug of the fixture.
+    sport: str
+    scoutScore: ScoutScore
 
 
 class Clock(TypedDict):
@@ -2336,6 +2387,10 @@ class Fixture(TypedDict):
     playerStatisticsAvailable: bool | None
     #: True when the source has per-player heatmaps for the fixture; null when it does not say.
     playerHeatmapAvailable: bool | None
+    #: Enterprise only, on REST (left out on every other plan, on widget keys and in the AI chat): the
+    #: fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points);
+    #: the canonical score fields remain authoritat…
+    scoutScore: NotRequired[ScoutScore]
 
 
 class ScoreSidePatch(TypedDict):
@@ -3433,7 +3488,8 @@ class EsportsGamePlayer(TypedDict):
     #: Counter-Strike, while the map is played: whether the player is alive in the current round (false =
     #: killed this round); null for other titles and when the source does not say.
     alive: bool | None
-    #: The player’s role in this game.
+    #: The player’s role in this game; other also when the source gives no position (every Counter-Strike
+    #: player, a Dota 2 player listed without one).
     role: EsportsRole
     #: The champion / hero played.
     character: EsportsCharacter | None
@@ -5691,8 +5747,58 @@ class PlayerFixture(TypedDict):
     playerStatisticsAvailable: bool | None
     #: True when the source has per-player heatmaps for the fixture; null when it does not say.
     playerHeatmapAvailable: bool | None
+    #: Enterprise only, on REST (left out on every other plan, on widget keys and in the AI chat): the
+    #: fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points);
+    #: the canonical score fields remain authoritat…
+    scoutScore: NotRequired[ScoutScore]
     #: The player’s part in this fixture; null when the source lists nothing for it.
     playerMatch: PlayerMatch | None
+
+
+class OddsSelectionRef(TypedDict):
+    """One odds source’s references for a betting choice."""
+
+    #: The odds source’s own id of this selection.
+    selectionId: int
+
+
+class OddsChoiceRefs(TypedDict):
+    """The odds source’s own references for a betting choice, keyed by source (since 2026-12-16)."""
+
+    #: `source1` is our current odds source.
+    source1: NotRequired[OddsSelectionRef]
+
+
+class OddsMarketRef(TypedDict):
+    """One odds source’s references for a betting market."""
+
+    #: The odds source’s own event id this market is listed under.
+    eventId: int
+
+
+class OddsMarketRefs(TypedDict):
+    """The odds source’s own references for a betting market, keyed by source (since 2026-12-16)."""
+
+    #: `source1` is our current odds source.
+    source1: NotRequired[OddsMarketRef]
+
+
+class OddsEventRef(TypedDict):
+    """One odds source’s event ids for a fixture."""
+
+    #: The odds source’s event id of the fixture’s pre-match markets (that of the whole-match result or
+    #: winner market where they differ; else the first pre-match market’s); null when none was seen.
+    prematchEventId: int | None
+    #: The odds source’s event id of the fixture’s in-play markets (chosen the same way); null until an
+    #: in-play market is listed.
+    liveEventId: int | None
+
+
+class OddsProviderRefs(TypedDict):
+    """The odds source’s own event ids for a fixture, keyed by source (since 2026-12-16)."""
+
+    #: `source1` is our current odds source.
+    source1: NotRequired[OddsEventRef]
 
 
 class OddsChoice(TypedDict):
@@ -5720,6 +5826,8 @@ class OddsChoice(TypedDict):
     #: exactly, stake back), void (the market’s rule cancels it, stake back), halfWin / halfLose (a quarter
     #: line: half the stake settled, half pushed).
     settlement: OddsSettlement | None
+    #: The odds source’s own selection references, keyed by source.
+    refs: NotRequired[OddsChoiceRefs]
 
 
 class OddsMarket(TypedDict):
@@ -5751,11 +5859,13 @@ class OddsMarket(TypedDict):
     #: settled it from the final, confirmed result where the bookmaker’s flags never arrive, or where they
     #: contradict that result on a market we set…
     settledBy: OddsSettledBy | None
+    #: The odds source’s own event reference of this market, keyed by source.
+    refs: NotRequired[OddsMarketRefs]
 
 
 class Odds(TypedDict):
     """
-    Betting odds of a fixture: pre-match and in-play prices of one bookmaker (through our data source; the odds carry no bookmaker identity), opening and current, with settlement flags after the match. Since 2026-11-04. Live: the `odds:{fixtureId}` WebSocket channel (Business and Enterprise). Odds are third-party prices for information — not advice, and not an offer to bet.
+    Betting odds of a fixture: pre-match and in-play prices of one bookmaker (through our data source; the odds carry no bookmaker name), opening and current, with settlement flags after the match. Since 2026-11-04. Live: the `odds:{fixtureId}` WebSocket channel (Business and Enterprise). Odds are third-party prices for information — not advice, and not an offer to bet.
     """
 
     #: Our fixture id.
@@ -5765,6 +5875,9 @@ class Odds(TypedDict):
     updatedAt: str | None
     #: Every market the bookmaker lists for the fixture, in its order.
     markets: list[OddsMarket]
+    #: The odds source’s own event ids for the fixture, keyed by source: the pre-match and the in-play
+    #: markets are listed under different event ids, and both are kept.
+    providerRefs: NotRequired[OddsProviderRefs]
 
 
 class RaceOddsChoice(TypedDict):
@@ -5810,7 +5923,7 @@ class RaceOddsMarket(TypedDict):
 
 class RaceOdds(TypedDict):
     """
-    Betting odds of a race weekend (motorsport): outright prices of one bookmaker for the race, qualifying and practice sessions, opening and current (through our data source; the odds carry no bookmaker identity). Since 2026-11-20. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    Betting odds of a race weekend (motorsport): outright prices of one bookmaker for the race, qualifying and practice sessions, opening and current (through our data source; the odds carry no bookmaker name). Since 2026-11-20. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
     """
 
     #: Our race id.
@@ -5824,7 +5937,7 @@ class RaceOdds(TypedDict):
 
 class SeriesOdds(TypedDict):
     """
-    Outright betting odds of a series season (motorsport): who wins the drivers’ and the constructors’ championship, one bookmaker’s opening and current prices (through our data source; the odds carry no bookmaker identity). Since 2026-12-15. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    Outright betting odds of a series season (motorsport): who wins the drivers’ and the constructors’ championship, one bookmaker’s opening and current prices (through our data source; the odds carry no bookmaker name). Since 2026-12-15. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
     """
 
     #: Our series id.
@@ -5854,6 +5967,8 @@ class LeagueOddsChoice(TypedDict):
     openingFractional: str | None
     #: The price when the market opened, decimal.
     openingDecimal: float | None
+    #: The odds source’s own selection references, keyed by source.
+    refs: NotRequired[OddsChoiceRefs]
 
 
 class LeagueOddsMarket(TypedDict):
@@ -5873,7 +5988,7 @@ class LeagueOddsMarket(TypedDict):
 
 class LeagueOdds(TypedDict):
     """
-    Outright betting odds of a league season (who wins the league or competition): prices of one bookmaker, opening and current (through our data source; the odds carry no bookmaker identity). Since 2026-11-23. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    Outright betting odds of a league season (who wins the league or competition): prices of one bookmaker, opening and current (through our data source; the odds carry no bookmaker name). Since 2026-11-23. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
     """
 
     #: Our league id.
@@ -8814,6 +8929,40 @@ class WsTrackingStatus(TypedDict):
     complete: bool
 
 
+class WsScoutSnapshot(TypedDict):
+    """
+    scoutScores / scoutScore:{fixtureId} (Enterprise, since 2026-12-16): the scout scores held, sent on subscribe and on resync in place of a snapshot frame (these channels never send `snapshot`). It comes right after a `subscribed` frame (replayed 0) whose seq it is at, and carries no seq of its own; the next scoutScore frame has that seq + 1. Replace what you hold for the channel.
+    """
+
+    type: Literal["scoutSnapshot"]
+    channel: str
+    #: Server time, Unix milliseconds.
+    ts: int
+    #: scoutScores: ScoutScoreEntry[], every in-play fixture with a scout score; scoutScore:{id}:
+    #: ScoutScoreEntry, or null when the fixture has none now.
+    data: list[ScoutScoreEntry] | ScoutScoreEntry | None
+
+
+class WsScoutScore(TypedDict):
+    """
+    scoutScores / scoutScore:{fixtureId} (Enterprise, since 2026-12-16): a fixture’s scout score changed — the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Replace the one you hold for the fixture. Only these channels carry it; no other channel’s frames or seq change because of it.
+    """
+
+    type: Literal["scoutScore"]
+    channel: str
+    #: Previous seq + 1 on this channel (its own sequence: no other channel’s frames share it).
+    seq: int
+    #: Server time, Unix milliseconds.
+    ts: int
+    #: Our fixture id.
+    id: int
+    #: Sport slug of the fixture.
+    sport: str
+    #: The new scout score, whole; null: the fixture has none any more (it is over, or its scout score was
+    #: withdrawn) — drop it.
+    scoutScore: ScoutScore | None
+
+
 class WsUnsubscribed(TypedDict):
     """Confirms an unsubscribe."""
 
@@ -9298,6 +9447,7 @@ TeamOfTheWeekPeriod = TypedDict(
         "sequence": "int | None",
         "round": "int | None",
         "roundName": "str | None",
+        "secondLeg": "bool",
         "from": "str | None",
         "to": "str | None",
         "publishedAt": "str | None",

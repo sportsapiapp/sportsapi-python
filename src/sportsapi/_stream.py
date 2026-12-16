@@ -29,7 +29,7 @@ from ._exceptions import (
     SportsAPIError,
     StreamError,
 )
-from ._generated.types import Fixture, Odds, RaceSnapshot, TrackingSnapshot, WsFrame
+from ._generated.types import Fixture, Odds, RaceSnapshot, ScoutScoreEntry, TrackingSnapshot, WsFrame
 from ._merge import merge_odds, merge_patch, merge_tracking
 
 if TYPE_CHECKING:
@@ -101,6 +101,8 @@ def _kind(channel: str) -> str:
         return "odds"
     if channel.startswith("tracking:"):
         return "tracking"
+    if channel == "scoutScores" or channel.startswith("scoutScore:"):
+        return "scout"
     return "other"
 
 
@@ -161,6 +163,9 @@ class StreamState:
         if not isinstance(channel, str) or channel not in self.channels:
             return []
         if not isinstance(seq, int):
+            # The scout channels' state carries no seq (the ``subscribed`` frame just before it gave it).
+            if kind == "scoutSnapshot":
+                self._apply(channel, kind, frame)
             return []
         out: list[dict[str, Any]] = []
         if kind in ("snapshot", "subscribed"):
@@ -193,6 +198,24 @@ class StreamState:
                 status = fixture.get("status")
                 if isinstance(status, dict) and status.get("type") not in LIVE_TYPES:
                     del held[frame["id"]]
+        elif ck == "scout":
+            # scoutScores / scoutScore:{id} (Enterprise, since 2026-12-16): one entry per fixture by id.
+            entries = self._lists.setdefault(channel, {})
+            if kind == "scoutSnapshot":
+                entries.clear()
+                data = frame.get("data")
+                for e in data if isinstance(data, list) else [data] if isinstance(data, dict) else []:
+                    if isinstance(e, dict) and isinstance(e.get("id"), int):
+                        entries[e["id"]] = copy.deepcopy(e)
+            elif kind == "scoutScore" and isinstance(frame.get("id"), int):
+                if frame.get("scoutScore") is None:
+                    entries.pop(frame["id"], None)
+                else:
+                    entries[frame["id"]] = {
+                        "id": frame["id"],
+                        "sport": frame.get("sport"),
+                        "scoutScore": copy.deepcopy(frame["scoutScore"]),
+                    }
         elif ck == "fixture":
             if kind == "snapshot":
                 data = frame.get("data")
@@ -341,6 +364,13 @@ class _Common:
         """
         with self._lock:
             return cast("dict[int, Fixture]", copy.deepcopy(self._state.fixtures(channel)))
+
+    def scout_scores(self, channel: str = "scoutScores") -> dict[int, ScoutScoreEntry]:
+        """The scout scores of the ``scoutScores`` or ``scoutScore:{id}`` channel by fixture id
+        (Enterprise, since 2026-12-16): the fastest available score from the live scout feed; may
+        rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative."""
+        with self._lock:
+            return cast("dict[int, ScoutScoreEntry]", copy.deepcopy(self._state.fixtures(channel)))
 
     def fixture(self, fixture_id: int) -> Fixture | None:
         """The fixture of the ``fixture:{id}`` channel, deltas merged."""
