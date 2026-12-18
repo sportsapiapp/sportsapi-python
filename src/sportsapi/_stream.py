@@ -177,6 +177,12 @@ class StreamState:
                 out.append({"type": "resync", "channel": channel})
         self.last_seq[channel] = seq
         self._apply(channel, kind, frame)
+        if kind == "restored" and _kind(channel) == "fixture" and channel not in self._resyncing:
+            # The source brought a removed fixture back (since 2026-12-16). A list gets it again in its
+            # ``fixture`` frame; a fixture channel holds None, which deltas cannot merge into, so it asks
+            # for a fresh snapshot.
+            self._resyncing.add(channel)
+            out.append({"type": "resync", "channel": channel})
         return out
 
     def _apply(self, channel: str, kind: Any, frame: dict[str, Any]) -> None:

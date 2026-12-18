@@ -512,9 +512,11 @@ class FixturesResource(SyncResource):
         (without sport, league or category; since 2026-11-24) every sport: the sports in a fixed
         order, each sport’s leagues as its day lists them, ten leagues a page across sports, walked
         with cursor (thousands of fixtures on a busy day; /v2/fixtures/summary has the same in
-        brief). A fixture appears once per answer: one the source moved to another league, still in
-        the old league’s list until that is read again, is served from the list read last (since
-        2026-11-29).
+        brief). A fixture appears once in a whole day walk, over every page of its cursor, under its
+        own league (the one /v2/fixtures/{id} gives): a list the source still keeps it in after
+        moving it to another league leaves it out (since 2026-12-16; once per answer since
+        2026-11-29); a single league’s or category’s day keeps it unless its own league’s row is in
+        the same answer.
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -1642,9 +1644,11 @@ class AsyncFixturesResource(AsyncResource):
         (without sport, league or category; since 2026-11-24) every sport: the sports in a fixed
         order, each sport’s leagues as its day lists them, ten leagues a page across sports, walked
         with cursor (thousands of fixtures on a busy day; /v2/fixtures/summary has the same in
-        brief). A fixture appears once per answer: one the source moved to another league, still in
-        the old league’s list until that is read again, is served from the list read last (since
-        2026-11-29).
+        brief). A fixture appears once in a whole day walk, over every page of its cursor, under its
+        own league (the one /v2/fixtures/{id} gives): a list the source still keeps it in after
+        moving it to another league leaves it out (since 2026-12-16; once per answer since
+        2026-11-29); a single league’s or category’s day keeps it unless its own league’s row is in
+        the same answer.
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -3286,7 +3290,9 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> TeamsStatisticsResponse:
         """
@@ -3315,7 +3321,9 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> TeamsStatisticRanksResponse:
         """
@@ -3557,7 +3565,9 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -3601,7 +3611,9 @@ class TeamsResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -3834,7 +3846,9 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> TeamsStatisticsResponse:
         """
@@ -3863,7 +3877,9 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> TeamsStatisticRanksResponse:
         """
@@ -4110,7 +4126,9 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -4154,7 +4172,9 @@ class AsyncTeamsResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -4280,7 +4300,9 @@ class PlayersResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersShotChartResponse:
         """
@@ -4312,7 +4334,9 @@ class PlayersResource(SyncResource):
         league: int,
         season: int,
         role: Literal["batter", "pitcher"],
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersPitchesResponse:
         """
@@ -4411,7 +4435,9 @@ class PlayersResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersStatisticsResponse:
         """
@@ -4488,7 +4514,9 @@ class PlayersResource(SyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersStatisticsRankingsResponse:
         """
@@ -4628,7 +4656,9 @@ class AsyncPlayersResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersShotChartResponse:
         """
@@ -4660,7 +4690,9 @@ class AsyncPlayersResource(AsyncResource):
         league: int,
         season: int,
         role: Literal["batter", "pitcher"],
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersPitchesResponse:
         """
@@ -4764,7 +4796,9 @@ class AsyncPlayersResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersStatisticsResponse:
         """
@@ -4841,7 +4875,9 @@ class AsyncPlayersResource(AsyncResource):
         *,
         league: int,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
     ) -> PlayersStatisticsRankingsResponse:
         """
@@ -4982,7 +5018,9 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         per: Literal["player", "game"] | None = None,
     ) -> LeaguesShootingZonesResponse:
@@ -5192,7 +5230,9 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -5227,7 +5267,9 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -5251,7 +5293,9 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
     ) -> LeaguesTopPerformancesResponse:
@@ -5551,7 +5595,9 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -5585,7 +5631,9 @@ class LeaguesResource(SyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -6130,7 +6178,9 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         per: Literal["player", "game"] | None = None,
     ) -> LeaguesShootingZonesResponse:
@@ -6347,7 +6397,9 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -6382,7 +6434,9 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -6406,7 +6460,9 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
     ) -> LeaguesTopPerformancesResponse:
@@ -6714,7 +6770,9 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,
@@ -6748,7 +6806,9 @@ class AsyncLeaguesResource(AsyncResource):
         id: int,
         *,
         season: int,
-        type: Literal["overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"]
+        type: Literal[
+            "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
+        ]
         | None = None,
         category: str | None = None,
         limit: int | None = None,

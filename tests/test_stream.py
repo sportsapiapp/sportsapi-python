@@ -96,6 +96,37 @@ def test_state_removed_frame_drops_the_fixture() -> None:
     assert s.single("fixture:2") is None
 
 
+def test_state_restored_frame_rebuilds_the_fixture() -> None:
+    # The source brought it back (2026-12-16): a fixture channel resyncs; a list waits for its fixture frame.
+    s = StreamState(["livescores", "fixture:2"])
+    s.handle(snapshot("livescores", 10, [fx(1), fx(2)]))
+    s.handle(snapshot("fixture:2", 5, fx(2)))
+    removed = {"type": "removed", "ts": 1, "id": 2, "sport": "football", "reason": "source_removed"}
+    s.handle({**removed, "channel": "livescores", "seq": 11})
+    s.handle({**removed, "channel": "fixture:2", "seq": 6})
+    restored = {"type": "restored", "ts": 1, "id": 2, "sport": "football"}
+    assert s.handle({**restored, "channel": "livescores", "seq": 12}) == []
+    assert s.handle({**restored, "channel": "fixture:2", "seq": 7}) == [
+        {"type": "resync", "channel": "fixture:2"}
+    ]
+    s.handle(snapshot("fixture:2", 8, fx(2)))
+    s.handle(
+        {
+            "type": "fixture",
+            "channel": "livescores",
+            "seq": 13,
+            "ts": 1,
+            "id": 2,
+            "sport": "football",
+            "data": fx(2),
+        }
+    )
+    assert sorted(s.fixtures("livescores")) == [1, 2]
+    single = s.single("fixture:2")
+    assert single is not None
+    assert single["id"] == 2
+
+
 def test_state_team_channel_is_a_list() -> None:
     # team:{id} (2026-11-04) holds fixtures like league:{id}.
     s = StreamState(["team:42"])

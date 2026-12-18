@@ -839,6 +839,7 @@ __all__ = [
     "WsRaceSessions",
     "WsRallyEvent",
     "WsRemoved",
+    "WsRestored",
     "WsScoutScore",
     "WsScoutSnapshot",
     "WsScoutSpots",
@@ -1064,6 +1065,11 @@ IncidentDetail: TypeAlias = Literal[
     "temporary",
     "sixPoints",
     "behind",
+    "accumulatedPenalty",
+    "mistakenIdentity",
+    "zeroMinutes",
+    "twentyMinutes",
+    "twentyFiveMinutes",
     "other",
 ]
 PenaltySeverity: TypeAlias = Literal[
@@ -1093,6 +1099,7 @@ BuildUpAction: TypeAlias = Literal[
     "throwIn",
     "freeKick",
     "cornerKick",
+    "longBall",
     "carry",
     "touch",
     "tackle",
@@ -1107,7 +1114,7 @@ BuildUpAction: TypeAlias = Literal[
     "other",
 ]
 BestPlayerLabel: TypeAlias = Literal["rating", "points", "goals", "yards", "other"]
-BestPlayerRole: TypeAlias = Literal["pitcher", "batter"]
+BestPlayerRole: TypeAlias = Literal["pitcher", "batter", "fielder"]
 MomentumKind: TypeAlias = Literal["pressure", "scoreDifference", "gameDominance", "unverified"]
 ShotOutcome: TypeAlias = Literal["goal", "save", "miss", "block", "post"]
 ShotTechnique: TypeAlias = Literal[
@@ -1134,7 +1141,9 @@ StreakSide: TypeAlias = Literal["home", "away", "both"]
 StreakKind: TypeAlias = Literal["inARow", "ofLast", "average"]
 PointsFormat: TypeAlias = Literal["tennis", "rally", "cricket", "baseball", "darts"]
 TennisPointDescription: TypeAlias = Literal["ace", "doubleFault", "other"]
-TennisPointType: TypeAlias = Literal["won", "none", "breakPoint", "setPoint", "miniBreak", "other"]
+TennisPointType: TypeAlias = Literal[
+    "won", "none", "breakPoint", "setPoint", "matchPoint", "miniBreak", "other"
+]
 BallOutcome: TypeAlias = Literal[
     "dot", "runs", "four", "six", "wicket", "wide", "noBall", "legBye", "bye", "other"
 ]
@@ -1207,7 +1216,7 @@ DetailedPosition: TypeAlias = Literal[
     "striker",
     "other",
 ]
-RosterStatus: TypeAlias = Literal["active", "twoWayContract", "injuredReserve", "other"]
+RosterStatus: TypeAlias = Literal["active", "twoWayContract", "tenDayContract", "injuredReserve", "other"]
 PrimaryPosition: TypeAlias = Literal[
     "pointGuard", "shootingGuard", "smallForward", "powerForward", "center", "other"
 ]
@@ -1264,8 +1273,10 @@ StandingsScoreUnit: TypeAlias = Literal["goals", "points", "runs", "sets", "maps
 SearchType: TypeAlias = Literal[
     "team", "player", "league", "manager", "referee", "series", "race", "fixture", "venue", "agency"
 ]
-CompetitionType: TypeAlias = Literal["domesticLeague", "domesticCup", "internationalCup", "other"]
-TeamOfTheWeekPeriodKind: TypeAlias = Literal["round", "week", "month", "other"]
+CompetitionType: TypeAlias = Literal[
+    "domesticLeague", "domesticCup", "internationalCup", "nationalTeam", "other"
+]
+TeamOfTheWeekPeriodKind: TypeAlias = Literal["round", "week", "month", "season", "other"]
 PlayerCharacteristic: TypeAlias = Literal[
     "anchorPlay",
     "penaltyTaking",
@@ -1295,7 +1306,7 @@ PlayerCharacteristic: TypeAlias = Literal[
     "other",
 ]
 SeasonStatsType: TypeAlias = Literal[
-    "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16"
+    "overall", "home", "away", "regularSeason", "playoffs", "mainDraw", "top16", "qualification"
 ]
 DraftStatus: TypeAlias = Literal["closed", "other"]
 OddsMarketKind: TypeAlias = Literal[
@@ -1316,6 +1327,15 @@ OddsMarketKind: TypeAlias = Literal[
     "mostSixes",
     "centuryInMatch",
     "fiftyInMatch",
+    "superOver",
+    "highestFirstSixOvers",
+    "inningsRuns",
+    "inningsSixes",
+    "nextOverRuns",
+    "wicketInNextOver",
+    "runsAtNextWicket",
+    "winInRound",
+    "goesTheDistance",
     "other",
 ]
 OddsOutcome: TypeAlias = Literal[
@@ -1422,10 +1442,15 @@ PlayByPlayType: TypeAlias = Literal[
     "fumbleRecovery",
     "atBat",
     "halfInningPitcher",
+    "challenge",
+    "ejection",
+    "penaltyAttemptFailed",
+    "twoPointConversion",
+    "safety",
     "other",
 ]
 PlayByPlayScoreType: TypeAlias = Literal[
-    "freeThrow", "twoPointer", "threePointer", "goal", "emptyNetGoal", "other"
+    "freeThrow", "twoPointer", "threePointer", "goal", "emptyNetGoal", "ownGoal", "other"
 ]
 CourtZone: TypeAlias = Literal[
     "underBasket",
@@ -1465,7 +1490,9 @@ DriveReason: TypeAlias = Literal[
     "other",
 ]
 PlayKind: TypeAlias = Literal["run", "pass", "other"]
-BaseballNotableAction: TypeAlias = Literal["steal", "lineupChange", "other"]
+BaseballNotableAction: TypeAlias = Literal[
+    "steal", "caughtStealing", "pickOff", "wildPitch", "lineupChange", "other"
+]
 RankingTypeSlug: TypeAlias = Literal[
     "fifa-men",
     "uefa-countries",
@@ -1522,7 +1549,9 @@ PlayerOfTheMatchStatus: TypeAlias = Literal["open", "closed"]
 PlayerYearEntryType: TypeAlias = Literal["match", "bench", "missing", "injury", "transfer"]
 PlayerMissingReason: TypeAlias = Literal["injury", "suspension", "other"]
 FielderRole: TypeAlias = Literal["putout", "assist", "error", "other"]
-BattedBallTrajectory: TypeAlias = Literal["groundBall", "lineDrive", "flyBall", "popup", "other"]
+BattedBallTrajectory: TypeAlias = Literal[
+    "groundBall", "lineDrive", "flyBall", "popup", "buntGrounder", "buntPopup", "other"
+]
 BattedBallHardness: TypeAlias = Literal["soft", "medium", "hard", "other"]
 PitchEventKind: TypeAlias = Literal["pitch", "steal", "other"]
 PitchType: TypeAlias = Literal[
@@ -1638,7 +1667,7 @@ WsErrorCode: TypeAlias = Literal[
 ]
 
 PeriodKey: TypeAlias = "str"
-WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsScoutSnapshot | WsScoutScore | WsUnsubscribed | WsPing | WsPong | WsError"
+WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsRestored | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsScoutSnapshot | WsScoutScore | WsUnsubscribed | WsPing | WsPong | WsError"
 
 
 class Country(TypedDict):
@@ -1824,13 +1853,13 @@ class CricketInnings(TypedDict):
     #: The chasing innings only: the run rate the target needs over the overs allotted (target ÷ overs
     #: allotted), as the source sets it.
     targetRunRate: float | None
-    #: The chasing innings: the ORIGINAL target — the other side’s runs minus this side’s earlier innings,
-    #: plus one (super overs left out; a super over’s chase: the other side’s runs in the same super over,
-    #: plus one, since 2026-12-02).
+    #: The chasing innings: the target — the other side’s runs minus this side’s earlier innings, plus one
+    #: (super overs left out; a super over’s chase: the other side’s runs in the same super over, plus one,
+    #: since 2026-12-02).
     target: int | None
     #: The chasing innings of a limited-overs match: runs still needed per over left, from target, runs and
-    #: the balls left; the overs allotted are the first side’s when it was not all out, else target ÷
-    #: targetRunRate, and only when targetRunRate …
+    #: the balls left; the overs allotted are the first side’s balls when it ended fewer than nine down
+    #: (whole overs or not: 100 balls in The Hun…
     requiredRunRate: float | None
     #: A super over: the one-over tie-break each side bats after a tied limited-overs match (a second super
     #: over when that ties too).
@@ -1877,7 +1906,7 @@ class ScoreSide(TypedDict):
 class ScoutScoreSide(TypedDict):
     """One side of a ScoutScore."""
 
-    #: As ScoreSide.current: sets won (tennis).
+    #: As ScoreSide.current: sets won (tennis), points (American football, since 2026-12-16).
     current: int | None
     #: The score in the period in play (`ScoutScore.period`), as ScoreSide.periods holds it for that key:
     #: games in the current set (tennis).
@@ -1888,7 +1917,7 @@ class ScoutScoreSide(TypedDict):
 
 class ScoutScore(TypedDict):
     """
-    Enterprise: the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Each change is served by whichever arrives first, the scout feed or the canonical score; once the canonical score reaches it, the two agree. A corrected change (the scout takes it back, or the canonical score has not reached it within 30 seconds) is sent again at the canonical value. Values are copied from the scout rows, never computed; a part a row does not carry is the last value a complete row of the same game gave, or null. Since 2026-12-16; tennis.
+    Enterprise: the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Each change is served by whichever arrives first, the scout feed or the canonical score; once the canonical score reaches it, the two agree. A corrected change (the scout takes it back, or the canonical score has not reached it within 30 seconds) is sent again at the canonical value. Values are copied from the scout rows, never computed; a part a row does not carry is the last value a complete row of the same game gave, or null. Games and point can be null for a moment after a game ends, until the scout feed gives the new game’s, and the games are null throughout a match tie-break (a deciding set played as one tie-break to 10); at a set end the new set (period) can lag a moment. The sets, the server and at stay. Since 2026-12-16; tennis. American football (since 2026-12-16): each side’s current only, the score of the play by play’s newest scoring row the moment it arrives — the canonical score takes the same row about 25 seconds later, once it has stood; a scoring play the source takes back (overturned on video review, or withdrawn) is corrected to the canonical value, rarely (4 of 867 live scoring rows measured), as is a value the canonical score has not reached within 35 seconds; a review merely opened corrects nothing.
     """
 
     home: ScoutScoreSide
@@ -2144,7 +2173,7 @@ class BasketballBonus(TypedDict):
 
 
 class MatchFormat(TypedDict):
-    """How many sets / legs / games the match is played over, when the source says."""
+    """How many sets / legs / games / rounds the match is played over, when the source says."""
 
     #: Darts: sets in the match format ("best of 5 sets"); 1 = a legs match with no sets.
     bestOfSets: int | None
@@ -2155,6 +2184,10 @@ class MatchFormat(TypedDict):
     #: Esports: the side that starts the series one game (map) up — the upper-bracket finalist of a
     #: double-elimination grand final.
     gameAdvantage: Side | None
+    #: MMA: the rounds the bout is scheduled for (3, or 5 for a main event or title fight; a boxing bout
+    #: the source files under MMA up to 12), as the source gives it for the bout — before, during and after
+    #: it.
+    scheduledRounds: int | None
     #: Esports: what ScoreSide.periods hold, as the source covers this match — gamesWon (1 / 0 per game) or
     #: inGame (rounds per Counter-Strike map, kills per Dota 2 / League of Legends game).
     periodScores: EsportsPeriodScores | None
@@ -2189,9 +2222,9 @@ class Fixture(TypedDict):
     #: change of it when that lies within a plausible match length of the start (from the sport’s periods
     #: and their length, or its usual length fo…
     endTime: str | None
-    #: When the result last changed: the score (homeScore / awayScore `current`), status (type or code),
-    #: winner or result note — a goal, a new period, the final, a postponement, or a correction made after
-    #: the final at any time.
+    #: When the result last changed: the score (homeScore / awayScore `current` and `periods`), status
+    #: (type or code), winner or result note — a goal, a new period, a game, leg or point won inside a set
+    #: (the set sports’ period scores, since 2026-…
     updatedAt: str | None
     #: When the source schedules the match to end — a cricket match’s close of play on its last scheduled
     #: day (a T20 about four hours after the start, a Test five days) — as the source states it: it may
@@ -2335,8 +2368,8 @@ class Fixture(TypedDict):
     #: Spectators, when the source reports it (seen on NBA and MLB games, often only once the game is under
     #: way).
     attendance: int | None
-    #: Darts and esports: the match format (best of N sets / legs / games), when the source gives it; null
-    #: for other sports.
+    #: Darts, esports and MMA: the match format (best of N sets / legs / games; an MMA bout’s scheduled
+    #: rounds, kept after the bout while clock is null), when the source gives it; null for other sports.
     matchFormat: MatchFormat | None
     #: Baseball: the game state in play (inning, half, balls, strikes, outs, runners on base).
     inningState: InningState | None
@@ -2626,7 +2659,7 @@ class MissingPlayer(TypedDict):
 
 
 class SupportStaffMember(TypedDict):
-    """A coach or other staff member the source lists with a side’s lineup."""
+    """A coach or other staff member the source lists with a side’s lineup, or with a team’s squad."""
 
     #: Our id for the person (stable across fixtures; there is no endpoint for it); null when the source
     #: gives none.
@@ -4053,8 +4086,9 @@ class Player(TypedDict):
     #: Cricket and baseball: the hand the player bats with (`switch`: a baseball switch hitter, both); null
     #: elsewhere and when the source does not say.
     battingHand: Literal["left", "right", "switch"] | None
-    #: Baseball: the hand the player throws with; null elsewhere and when the source does not say.
-    throwingHand: Literal["left", "right"] | None
+    #: Baseball: the hand the player throws with (`ambidextrous`: with either hand, since 2026-12-16); null
+    #: elsewhere and when the source does not say.
+    throwingHand: Literal["left", "right", "ambidextrous"] | None
     #: Weight in kilograms, where the source has it (baseball, American football, …); null otherwise.
     weightKg: float | None
     #: The source marks the player as deceased; null when it does not say.
@@ -4127,8 +4161,9 @@ class SquadPlayer(TypedDict):
     #: Cricket and baseball: the hand the player bats with (`switch`: a baseball switch hitter, both); null
     #: elsewhere and when the source does not say.
     battingHand: Literal["left", "right", "switch"] | None
-    #: Baseball: the hand the player throws with; null elsewhere and when the source does not say.
-    throwingHand: Literal["left", "right"] | None
+    #: Baseball: the hand the player throws with (`ambidextrous`: with either hand, since 2026-12-16); null
+    #: elsewhere and when the source does not say.
+    throwingHand: Literal["left", "right", "ambidextrous"] | None
     #: Weight in kilograms, where the source has it (baseball, American football, …); null otherwise.
     weightKg: float | None
     #: The source marks the player as deceased; null when it does not say.
@@ -5549,9 +5584,9 @@ class PlayerFixture(TypedDict):
     #: change of it when that lies within a plausible match length of the start (from the sport’s periods
     #: and their length, or its usual length fo…
     endTime: str | None
-    #: When the result last changed: the score (homeScore / awayScore `current`), status (type or code),
-    #: winner or result note — a goal, a new period, the final, a postponement, or a correction made after
-    #: the final at any time.
+    #: When the result last changed: the score (homeScore / awayScore `current` and `periods`), status
+    #: (type or code), winner or result note — a goal, a new period, a game, leg or point won inside a set
+    #: (the set sports’ period scores, since 2026-…
     updatedAt: str | None
     #: When the source schedules the match to end — a cricket match’s close of play on its last scheduled
     #: day (a T20 about four hours after the start, a Test five days) — as the source states it: it may
@@ -5695,8 +5730,8 @@ class PlayerFixture(TypedDict):
     #: Spectators, when the source reports it (seen on NBA and MLB games, often only once the game is under
     #: way).
     attendance: int | None
-    #: Darts and esports: the match format (best of N sets / legs / games), when the source gives it; null
-    #: for other sports.
+    #: Darts, esports and MMA: the match format (best of N sets / legs / games; an MMA bout’s scheduled
+    #: rounds, kept after the bout while clock is null), when the source gives it; null for other sports.
     matchFormat: MatchFormat | None
     #: Baseball: the game state in play (inning, half, balls, strikes, outs, runners on base).
     inningState: InningState | None
@@ -8444,7 +8479,7 @@ class WsFixture(TypedDict):
 
 class WsRemoved(TypedDict):
     """
-    The fixture no longer exists: the source deleted it (a duplicate it created by mistake, an event it withdrew). Drop it — /v2/fixtures/{id} answers 404 “the source removed this fixture” from now on. Sent on fixture:{id}, and on livescores / sport:{slug} / league:{id} / team:{id} when the fixture was in the channel’s set. The same deletion is the `fixture.removed` webhook, a `removed` moment on /v2/livescores/wire and an entry in /v2/fixtures/changed `meta.removed`. Should the source bring the event back, it re-enters like any fixture: a `fixture` frame on the lists, a delta with its whole status on fixture:{id}. Since 2026-12-14.
+    The fixture no longer exists: the source deleted it (a duplicate it created by mistake, an event it withdrew). Drop it — /v2/fixtures/{id} answers 404 “the source removed this fixture” from now on. Sent on fixture:{id}, and on livescores / sport:{slug} / league:{id} / team:{id} when the fixture was in the channel’s set. The same deletion is the `fixture.removed` webhook, a `removed` moment on /v2/livescores/wire and an entry in /v2/fixtures/changed `meta.removed`. Should the source bring the event back, a `restored` frame says so (since 2026-12-16), then it re-enters like any fixture: a `fixture` frame on the lists, a delta with its whole status on fixture:{id}. Since 2026-12-14.
     """
 
     type: Literal["removed"]
@@ -8458,6 +8493,23 @@ class WsRemoved(TypedDict):
     #: Sport slug of the fixture.
     sport: str
     reason: FixtureRemovedReason
+
+
+class WsRestored(TypedDict):
+    """
+    A fixture announced removed (a `removed` frame) exists again: the source brought the event back. Undo the removal — its state follows at once in its own frames: on the lists a `fixture` frame when it is live, on fixture:{id} a delta with its whole status and scores; /v2/fixtures/{id} answers again. Sent once per removal when the fixture returns within a day of it, on the channels its `removed` frame went to (fixture:{id}; also livescores / sport:{slug} / league:{id} / team:{id} when it was listed). Rarely it arrives just after the fixture’s status update (two paths saw the return): treat it as “undo the removal”, not as an ordering marker. The same return is the `fixture.restored` webhook. Since 2026-12-16.
+    """
+
+    type: Literal["restored"]
+    channel: str
+    #: Previous seq + 1 on this channel (shared with the deltas).
+    seq: int
+    #: Server time, Unix milliseconds.
+    ts: int
+    #: Our fixture id.
+    id: int
+    #: Sport slug of the fixture.
+    sport: str
 
 
 class WsSubscribed(TypedDict):
@@ -10364,6 +10416,7 @@ class TeamsSquadMeta(TypedDict, total=False):
     """``meta`` of ``teams.squad``."""
 
     count: int
+    supportStaff: list[SupportStaffMember]
     media: str | None
 
 
