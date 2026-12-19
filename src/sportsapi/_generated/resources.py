@@ -123,6 +123,28 @@ from .types import (
     PlayersStatisticsResponse,
     PlayersTransfersResponse,
     PlayersVideosResponse,
+    PremiumAntepostResponse,
+    PremiumCompetitionResponse,
+    PremiumCompetitionsResponse,
+    PremiumEventHistoryResponse,
+    PremiumEventMarketResponse,
+    PremiumEventMarketsResponse,
+    PremiumEventResponse,
+    PremiumEventResultResponse,
+    PremiumEventsResponse,
+    PremiumFixtureMarketsResponse,
+    PremiumLiveEventsResponse,
+    PremiumMarketTypesResponse,
+    PremiumNextRacesResponse,
+    PremiumOutrightResponse,
+    PremiumOutrightsResponse,
+    PremiumRaceResponse,
+    PremiumRaceResultResponse,
+    PremiumRaceResultsResponse,
+    PremiumRacingMeetingResponse,
+    PremiumRacingMeetingsResponse,
+    PremiumResultsResponse,
+    PremiumSportsResponse,
     RacesCalendarResponse,
     RacesGetResponse,
     RacesLapsResponse,
@@ -9207,4 +9229,1000 @@ class AsyncExportsResource(AsyncResource):
         """
         return cast(
             "ExportsGetResponse", await self._client._arequest("GET", f"/v2/exports/{path_segment(id)}")
+        )
+
+
+class PremiumResource(SyncResource):
+    """``premium`` operations."""
+
+    def sports(self) -> PremiumSportsResponse:
+        """
+        Every sport with premium odds and its counts of in-play events, pre-match events and
+        outrights. Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        ``GET /v2/premium-odds/sports`` (``premium.sports``)
+        """
+        return cast("PremiumSportsResponse", self._client._request("GET", "/v2/premium-odds/sports"))
+
+    def competitions(
+        self, *, sport: str, region: str | None = None, cursor: str | None = None, limit: int | None = None
+    ) -> PremiumCompetitionsResponse:
+        """
+        The competitions of one sport with premium odds (e.g. the Premier League, the NBA), by
+        cursor. Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            region: A region as shown (e.g. England).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/competitions`` (``premium.competitions``)
+        """
+        return cast(
+            "PremiumCompetitionsResponse",
+            self._client._request(
+                "GET",
+                "/v2/premium-odds/competitions",
+                query={"sport": sport, "region": region, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    def competition(self, id: int) -> PremiumCompetitionResponse:
+        """
+        One premium odds competition. Premium odds: included on Business and Enterprise during the
+        trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds competition id.
+
+        ``GET /v2/premium-odds/competitions/{id}`` (``premium.competition``)
+        """
+        return cast(
+            "PremiumCompetitionResponse",
+            self._client._request("GET", f"/v2/premium-odds/competitions/{path_segment(id)}"),
+        )
+
+    def events(
+        self,
+        *,
+        sport: str | None = None,
+        competition: int | None = None,
+        fixture: int | None = None,
+        phase: Literal["prematch", "inplay", "ended"] | None = None,
+        from_: str | None = None,
+        to: str | None = None,
+        updated_since: str | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumEventsResponse:
+        """
+        Premium odds events (no markets), pre-match and in play unless `phase` says, by cursor.
+        `from` – `to` spans at most 14 days. Events before the plan’s history are left out
+        (meta.historyFrom). Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            competition: Our premium odds competition id.
+            fixture: Our fixture id: the premium events that fixture’s odds references name.
+            phase: prematch, inplay or ended; default prematch and inplay.
+            from_: Start time from (ISO 8601).
+            to: Start time to (ISO 8601).
+            updated_since: Only events changed since (ISO 8601).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/events`` (``premium.events``)
+        """
+        return cast(
+            "PremiumEventsResponse",
+            self._client._request(
+                "GET",
+                "/v2/premium-odds/events",
+                query={
+                    "sport": sport,
+                    "competition": competition,
+                    "fixture": fixture,
+                    "phase": phase,
+                    "from": from_,
+                    "to": to,
+                    "updatedSince": updated_since,
+                    "cursor": cursor,
+                    "limit": limit,
+                },
+            ),
+        )
+
+    def live_events(self, *, sport: str | None = None) -> PremiumLiveEventsResponse:
+        """
+        Every in-play premium odds event, each with its headline markets. The same state the
+        premiumOdds:live WebSocket channels keep current. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+
+        ``GET /v2/premium-odds/events/live`` (``premium.liveEvents``)
+        """
+        return cast(
+            "PremiumLiveEventsResponse",
+            self._client._request("GET", "/v2/premium-odds/events/live", query={"sport": sport}),
+        )
+
+    def event(self, id: int) -> PremiumEventResponse:
+        """
+        One premium odds event. Premium odds: included on Business and Enterprise during the trial;
+        403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+
+        ``GET /v2/premium-odds/events/{id}`` (``premium.event``)
+        """
+        return cast(
+            "PremiumEventResponse",
+            self._client._request("GET", f"/v2/premium-odds/events/{path_segment(id)}"),
+        )
+
+    def event_markets(
+        self,
+        id: int,
+        *,
+        phase: Literal["prematch", "inplay"] | None = None,
+        group: str | None = None,
+        type: int | None = None,
+    ) -> PremiumEventMarketsResponse:
+        """
+        An event with every premium odds market we hold for it, both phases unless filtered. Premium
+        odds: included on Business and Enterprise during the trial; 403 `entitlement_required`
+        otherwise.
+
+        Args:
+            id: Our premium odds event id.
+            phase: prematch or inplay.
+            group: A market group as shown.
+            type: A market type id (GET /v2/premium-odds/market-types).
+
+        ``GET /v2/premium-odds/events/{id}/markets`` (``premium.eventMarkets``)
+        """
+        return cast(
+            "PremiumEventMarketsResponse",
+            self._client._request(
+                "GET",
+                f"/v2/premium-odds/events/{path_segment(id)}/markets",
+                query={"phase": phase, "group": group, "type": type},
+            ),
+        )
+
+    def event_market(self, id: int, market_id: int) -> PremiumEventMarketResponse:
+        """
+        One premium odds market of an event. Premium odds: included on Business and Enterprise
+        during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+            market_id: Our premium odds market id.
+
+        ``GET /v2/premium-odds/events/{id}/markets/{marketId}`` (``premium.eventMarket``)
+        """
+        return cast(
+            "PremiumEventMarketResponse",
+            self._client._request(
+                "GET", f"/v2/premium-odds/events/{path_segment(id)}/markets/{path_segment(market_id)}"
+            ),
+        )
+
+    def event_history(
+        self,
+        id: int,
+        *,
+        market: int | None = None,
+        selection: int | None = None,
+        since: str | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumEventHistoryResponse:
+        """
+        Every observed price change of an event, in order (no resampling), by cursor. Premium odds:
+        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+            market: Only this market.
+            selection: Only this selection.
+            since: Only changes since (ISO 8601).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–1000. API default: ``200``.
+
+        ``GET /v2/premium-odds/events/{id}/history`` (``premium.eventHistory``)
+        """
+        return cast(
+            "PremiumEventHistoryResponse",
+            self._client._request(
+                "GET",
+                f"/v2/premium-odds/events/{path_segment(id)}/history",
+                query={
+                    "market": market,
+                    "selection": selection,
+                    "since": since,
+                    "cursor": cursor,
+                    "limit": limit,
+                },
+            ),
+        )
+
+    def event_result(self, id: int) -> PremiumEventResultResponse:
+        """
+        The last state of an event that left play: its final status text and score; settlements when
+        the source publishes them. Premium odds: included on Business and Enterprise during the
+        trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+
+        ``GET /v2/premium-odds/events/{id}/result`` (``premium.eventResult``)
+        """
+        return cast(
+            "PremiumEventResultResponse",
+            self._client._request("GET", f"/v2/premium-odds/events/{path_segment(id)}/result"),
+        )
+
+    def fixture_markets(self, id: int) -> PremiumFixtureMarketsResponse:
+        """
+        The premium odds markets of one of our fixtures, by exact odds references (404
+        `no_premium_event` when none is linked). Premium odds: included on Business and Enterprise
+        during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our fixture id.
+
+        ``GET /v2/premium-odds/fixtures/{id}/markets`` (``premium.fixtureMarkets``)
+        """
+        return cast(
+            "PremiumFixtureMarketsResponse",
+            self._client._request("GET", f"/v2/premium-odds/fixtures/{path_segment(id)}/markets"),
+        )
+
+    def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
+        """
+        The premium odds market types of one sport, the same ids across events. Premium odds:
+        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+
+        ``GET /v2/premium-odds/market-types`` (``premium.marketTypes``)
+        """
+        return cast(
+            "PremiumMarketTypesResponse",
+            self._client._request("GET", "/v2/premium-odds/market-types", query={"sport": sport}),
+        )
+
+    def results(
+        self, *, date: str, sport: str | None = None, cursor: str | None = None, limit: int | None = None
+    ) -> PremiumResultsResponse:
+        """
+        The results of the premium odds events that ended on one UTC day, by cursor. Premium odds:
+        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            date: A UTC day, YYYY-MM-DD.
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/results`` (``premium.results``)
+        """
+        return cast(
+            "PremiumResultsResponse",
+            self._client._request(
+                "GET",
+                "/v2/premium-odds/results",
+                query={"sport": sport, "date": date, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    def outrights(
+        self,
+        *,
+        sport: str | None = None,
+        competition: int | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumOutrightsResponse:
+        """
+        Premium odds outrights (no markets), by cursor. Outrights closed before the plan’s history
+        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
+        the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            competition: Our premium odds competition id.
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/outrights`` (``premium.outrights``)
+        """
+        return cast(
+            "PremiumOutrightsResponse",
+            self._client._request(
+                "GET",
+                "/v2/premium-odds/outrights",
+                query={"sport": sport, "competition": competition, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    def outright(self, id: int) -> PremiumOutrightResponse:
+        """
+        One premium odds outright with its markets. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds outright id.
+
+        ``GET /v2/premium-odds/outrights/{id}`` (``premium.outright``)
+        """
+        return cast(
+            "PremiumOutrightResponse",
+            self._client._request("GET", f"/v2/premium-odds/outrights/{path_segment(id)}"),
+        )
+
+    def racing_meetings(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"],
+        date: str,
+        region: str | None = None,
+    ) -> PremiumRacingMeetingsResponse:
+        """
+        The racing meetings of one UTC day (e.g. Ascot, Flemington, Belmont Park), each with its
+        races. Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            date: A UTC day, YYYY-MM-DD.
+            region: A region as shown.
+
+        ``GET /v2/premium-odds/racing/meetings`` (``premium.racingMeetings``)
+        """
+        return cast(
+            "PremiumRacingMeetingsResponse",
+            self._client._request(
+                "GET",
+                "/v2/premium-odds/racing/meetings",
+                query={"sport": sport, "date": date, "region": region},
+            ),
+        )
+
+    def racing_meeting(self, id: int) -> PremiumRacingMeetingResponse:
+        """
+        One racing meeting with its races. Premium odds: included on Business and Enterprise during
+        the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds meeting id.
+
+        ``GET /v2/premium-odds/racing/meetings/{id}`` (``premium.racingMeeting``)
+        """
+        return cast(
+            "PremiumRacingMeetingResponse",
+            self._client._request("GET", f"/v2/premium-odds/racing/meetings/{path_segment(id)}"),
+        )
+
+    def next_races(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"] | None = None,
+        limit: int | None = None,
+    ) -> PremiumNextRacesResponse:
+        """
+        The races next to start. Premium odds: included on Business and Enterprise during the trial;
+        403 `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            limit: Rows per page, 1–50. API default: ``10``.
+
+        ``GET /v2/premium-odds/racing/races/next`` (``premium.nextRaces``)
+        """
+        return cast(
+            "PremiumNextRacesResponse",
+            self._client._request(
+                "GET", "/v2/premium-odds/racing/races/next", query={"sport": sport, "limit": limit}
+            ),
+        )
+
+    def race(self, id: int) -> PremiumRaceResponse:
+        """
+        One race card: runners, markets and status. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds race id.
+
+        ``GET /v2/premium-odds/racing/races/{id}`` (``premium.race``)
+        """
+        return cast(
+            "PremiumRaceResponse",
+            self._client._request("GET", f"/v2/premium-odds/racing/races/{path_segment(id)}"),
+        )
+
+    def race_result(self, id: int) -> PremiumRaceResultResponse:
+        """
+        A race’s placings and published dividends. Premium odds: included on Business and Enterprise
+        during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds race id.
+
+        ``GET /v2/premium-odds/racing/races/{id}/result`` (``premium.raceResult``)
+        """
+        return cast(
+            "PremiumRaceResultResponse",
+            self._client._request("GET", f"/v2/premium-odds/racing/races/{path_segment(id)}/result"),
+        )
+
+    def race_results(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"],
+        date: str,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumRaceResultsResponse:
+        """
+        The race results of one UTC day, by cursor. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            date: A UTC day, YYYY-MM-DD.
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/racing/results`` (``premium.raceResults``)
+        """
+        return cast(
+            "PremiumRaceResultsResponse",
+            self._client._request(
+                "GET",
+                "/v2/premium-odds/racing/results",
+                query={"sport": sport, "date": date, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    def antepost(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"],
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumAntepostResponse:
+        """
+        Ante-post races as outrights (no markets), by cursor. Those closed before the plan’s history
+        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
+        the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/racing/antepost`` (``premium.antepost``)
+        """
+        return cast(
+            "PremiumAntepostResponse",
+            self._client._request(
+                "GET",
+                "/v2/premium-odds/racing/antepost",
+                query={"sport": sport, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+
+class AsyncPremiumResource(AsyncResource):
+    """``premium`` operations (async)."""
+
+    async def sports(self) -> PremiumSportsResponse:
+        """
+        Every sport with premium odds and its counts of in-play events, pre-match events and
+        outrights. Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        ``GET /v2/premium-odds/sports`` (``premium.sports``)
+        """
+        return cast("PremiumSportsResponse", await self._client._arequest("GET", "/v2/premium-odds/sports"))
+
+    async def competitions(
+        self, *, sport: str, region: str | None = None, cursor: str | None = None, limit: int | None = None
+    ) -> PremiumCompetitionsResponse:
+        """
+        The competitions of one sport with premium odds (e.g. the Premier League, the NBA), by
+        cursor. Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            region: A region as shown (e.g. England).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/competitions`` (``premium.competitions``)
+        """
+        return cast(
+            "PremiumCompetitionsResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/premium-odds/competitions",
+                query={"sport": sport, "region": region, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    async def competition(self, id: int) -> PremiumCompetitionResponse:
+        """
+        One premium odds competition. Premium odds: included on Business and Enterprise during the
+        trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds competition id.
+
+        ``GET /v2/premium-odds/competitions/{id}`` (``premium.competition``)
+        """
+        return cast(
+            "PremiumCompetitionResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/competitions/{path_segment(id)}"),
+        )
+
+    async def events(
+        self,
+        *,
+        sport: str | None = None,
+        competition: int | None = None,
+        fixture: int | None = None,
+        phase: Literal["prematch", "inplay", "ended"] | None = None,
+        from_: str | None = None,
+        to: str | None = None,
+        updated_since: str | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumEventsResponse:
+        """
+        Premium odds events (no markets), pre-match and in play unless `phase` says, by cursor.
+        `from` – `to` spans at most 14 days. Events before the plan’s history are left out
+        (meta.historyFrom). Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            competition: Our premium odds competition id.
+            fixture: Our fixture id: the premium events that fixture’s odds references name.
+            phase: prematch, inplay or ended; default prematch and inplay.
+            from_: Start time from (ISO 8601).
+            to: Start time to (ISO 8601).
+            updated_since: Only events changed since (ISO 8601).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/events`` (``premium.events``)
+        """
+        return cast(
+            "PremiumEventsResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/premium-odds/events",
+                query={
+                    "sport": sport,
+                    "competition": competition,
+                    "fixture": fixture,
+                    "phase": phase,
+                    "from": from_,
+                    "to": to,
+                    "updatedSince": updated_since,
+                    "cursor": cursor,
+                    "limit": limit,
+                },
+            ),
+        )
+
+    async def live_events(self, *, sport: str | None = None) -> PremiumLiveEventsResponse:
+        """
+        Every in-play premium odds event, each with its headline markets. The same state the
+        premiumOdds:live WebSocket channels keep current. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+
+        ``GET /v2/premium-odds/events/live`` (``premium.liveEvents``)
+        """
+        return cast(
+            "PremiumLiveEventsResponse",
+            await self._client._arequest("GET", "/v2/premium-odds/events/live", query={"sport": sport}),
+        )
+
+    async def event(self, id: int) -> PremiumEventResponse:
+        """
+        One premium odds event. Premium odds: included on Business and Enterprise during the trial;
+        403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+
+        ``GET /v2/premium-odds/events/{id}`` (``premium.event``)
+        """
+        return cast(
+            "PremiumEventResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/events/{path_segment(id)}"),
+        )
+
+    async def event_markets(
+        self,
+        id: int,
+        *,
+        phase: Literal["prematch", "inplay"] | None = None,
+        group: str | None = None,
+        type: int | None = None,
+    ) -> PremiumEventMarketsResponse:
+        """
+        An event with every premium odds market we hold for it, both phases unless filtered. Premium
+        odds: included on Business and Enterprise during the trial; 403 `entitlement_required`
+        otherwise.
+
+        Args:
+            id: Our premium odds event id.
+            phase: prematch or inplay.
+            group: A market group as shown.
+            type: A market type id (GET /v2/premium-odds/market-types).
+
+        ``GET /v2/premium-odds/events/{id}/markets`` (``premium.eventMarkets``)
+        """
+        return cast(
+            "PremiumEventMarketsResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/premium-odds/events/{path_segment(id)}/markets",
+                query={"phase": phase, "group": group, "type": type},
+            ),
+        )
+
+    async def event_market(self, id: int, market_id: int) -> PremiumEventMarketResponse:
+        """
+        One premium odds market of an event. Premium odds: included on Business and Enterprise
+        during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+            market_id: Our premium odds market id.
+
+        ``GET /v2/premium-odds/events/{id}/markets/{marketId}`` (``premium.eventMarket``)
+        """
+        return cast(
+            "PremiumEventMarketResponse",
+            await self._client._arequest(
+                "GET", f"/v2/premium-odds/events/{path_segment(id)}/markets/{path_segment(market_id)}"
+            ),
+        )
+
+    async def event_history(
+        self,
+        id: int,
+        *,
+        market: int | None = None,
+        selection: int | None = None,
+        since: str | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumEventHistoryResponse:
+        """
+        Every observed price change of an event, in order (no resampling), by cursor. Premium odds:
+        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+            market: Only this market.
+            selection: Only this selection.
+            since: Only changes since (ISO 8601).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–1000. API default: ``200``.
+
+        ``GET /v2/premium-odds/events/{id}/history`` (``premium.eventHistory``)
+        """
+        return cast(
+            "PremiumEventHistoryResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/premium-odds/events/{path_segment(id)}/history",
+                query={
+                    "market": market,
+                    "selection": selection,
+                    "since": since,
+                    "cursor": cursor,
+                    "limit": limit,
+                },
+            ),
+        )
+
+    async def event_result(self, id: int) -> PremiumEventResultResponse:
+        """
+        The last state of an event that left play: its final status text and score; settlements when
+        the source publishes them. Premium odds: included on Business and Enterprise during the
+        trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds event id.
+
+        ``GET /v2/premium-odds/events/{id}/result`` (``premium.eventResult``)
+        """
+        return cast(
+            "PremiumEventResultResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/events/{path_segment(id)}/result"),
+        )
+
+    async def fixture_markets(self, id: int) -> PremiumFixtureMarketsResponse:
+        """
+        The premium odds markets of one of our fixtures, by exact odds references (404
+        `no_premium_event` when none is linked). Premium odds: included on Business and Enterprise
+        during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our fixture id.
+
+        ``GET /v2/premium-odds/fixtures/{id}/markets`` (``premium.fixtureMarkets``)
+        """
+        return cast(
+            "PremiumFixtureMarketsResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/fixtures/{path_segment(id)}/markets"),
+        )
+
+    async def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
+        """
+        The premium odds market types of one sport, the same ids across events. Premium odds:
+        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+
+        ``GET /v2/premium-odds/market-types`` (``premium.marketTypes``)
+        """
+        return cast(
+            "PremiumMarketTypesResponse",
+            await self._client._arequest("GET", "/v2/premium-odds/market-types", query={"sport": sport}),
+        )
+
+    async def results(
+        self, *, date: str, sport: str | None = None, cursor: str | None = None, limit: int | None = None
+    ) -> PremiumResultsResponse:
+        """
+        The results of the premium odds events that ended on one UTC day, by cursor. Premium odds:
+        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            date: A UTC day, YYYY-MM-DD.
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/results`` (``premium.results``)
+        """
+        return cast(
+            "PremiumResultsResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/premium-odds/results",
+                query={"sport": sport, "date": date, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    async def outrights(
+        self,
+        *,
+        sport: str | None = None,
+        competition: int | None = None,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumOutrightsResponse:
+        """
+        Premium odds outrights (no markets), by cursor. Outrights closed before the plan’s history
+        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
+        the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
+            basketball, tennis).
+            competition: Our premium odds competition id.
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/outrights`` (``premium.outrights``)
+        """
+        return cast(
+            "PremiumOutrightsResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/premium-odds/outrights",
+                query={"sport": sport, "competition": competition, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    async def outright(self, id: int) -> PremiumOutrightResponse:
+        """
+        One premium odds outright with its markets. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds outright id.
+
+        ``GET /v2/premium-odds/outrights/{id}`` (``premium.outright``)
+        """
+        return cast(
+            "PremiumOutrightResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/outrights/{path_segment(id)}"),
+        )
+
+    async def racing_meetings(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"],
+        date: str,
+        region: str | None = None,
+    ) -> PremiumRacingMeetingsResponse:
+        """
+        The racing meetings of one UTC day (e.g. Ascot, Flemington, Belmont Park), each with its
+        races. Premium odds: included on Business and Enterprise during the trial; 403
+        `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            date: A UTC day, YYYY-MM-DD.
+            region: A region as shown.
+
+        ``GET /v2/premium-odds/racing/meetings`` (``premium.racingMeetings``)
+        """
+        return cast(
+            "PremiumRacingMeetingsResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/premium-odds/racing/meetings",
+                query={"sport": sport, "date": date, "region": region},
+            ),
+        )
+
+    async def racing_meeting(self, id: int) -> PremiumRacingMeetingResponse:
+        """
+        One racing meeting with its races. Premium odds: included on Business and Enterprise during
+        the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds meeting id.
+
+        ``GET /v2/premium-odds/racing/meetings/{id}`` (``premium.racingMeeting``)
+        """
+        return cast(
+            "PremiumRacingMeetingResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/racing/meetings/{path_segment(id)}"),
+        )
+
+    async def next_races(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"] | None = None,
+        limit: int | None = None,
+    ) -> PremiumNextRacesResponse:
+        """
+        The races next to start. Premium odds: included on Business and Enterprise during the trial;
+        403 `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            limit: Rows per page, 1–50. API default: ``10``.
+
+        ``GET /v2/premium-odds/racing/races/next`` (``premium.nextRaces``)
+        """
+        return cast(
+            "PremiumNextRacesResponse",
+            await self._client._arequest(
+                "GET", "/v2/premium-odds/racing/races/next", query={"sport": sport, "limit": limit}
+            ),
+        )
+
+    async def race(self, id: int) -> PremiumRaceResponse:
+        """
+        One race card: runners, markets and status. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds race id.
+
+        ``GET /v2/premium-odds/racing/races/{id}`` (``premium.race``)
+        """
+        return cast(
+            "PremiumRaceResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/racing/races/{path_segment(id)}"),
+        )
+
+    async def race_result(self, id: int) -> PremiumRaceResultResponse:
+        """
+        A race’s placings and published dividends. Premium odds: included on Business and Enterprise
+        during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            id: Our premium odds race id.
+
+        ``GET /v2/premium-odds/racing/races/{id}/result`` (``premium.raceResult``)
+        """
+        return cast(
+            "PremiumRaceResultResponse",
+            await self._client._arequest("GET", f"/v2/premium-odds/racing/races/{path_segment(id)}/result"),
+        )
+
+    async def race_results(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"],
+        date: str,
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumRaceResultsResponse:
+        """
+        The race results of one UTC day, by cursor. Premium odds: included on Business and
+        Enterprise during the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            date: A UTC day, YYYY-MM-DD.
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/racing/results`` (``premium.raceResults``)
+        """
+        return cast(
+            "PremiumRaceResultsResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/premium-odds/racing/results",
+                query={"sport": sport, "date": date, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    async def antepost(
+        self,
+        *,
+        sport: Literal["horse-racing", "greyhound-racing", "trotting"],
+        cursor: str | None = None,
+        limit: int | None = None,
+    ) -> PremiumAntepostResponse:
+        """
+        Ante-post races as outrights (no markets), by cursor. Those closed before the plan’s history
+        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
+        the trial; 403 `entitlement_required` otherwise.
+
+        Args:
+            sport: The racing sport.
+            cursor: The previous page’s meta.nextCursor.
+            limit: Rows per page, 1–200. API default: ``50``.
+
+        ``GET /v2/premium-odds/racing/antepost`` (``premium.antepost``)
+        """
+        return cast(
+            "PremiumAntepostResponse",
+            await self._client._arequest(
+                "GET",
+                "/v2/premium-odds/racing/antepost",
+                query={"sport": sport, "cursor": cursor, "limit": limit},
+            ),
         )

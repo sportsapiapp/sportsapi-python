@@ -17,6 +17,7 @@ from .resources import (
     AsyncManagersResource,
     AsyncOddsResource,
     AsyncPlayersResource,
+    AsyncPremiumResource,
     AsyncRacesResource,
     AsyncRankingsResource,
     AsyncRefereesResource,
@@ -35,6 +36,7 @@ from .resources import (
     ManagersResource,
     OddsResource,
     PlayersResource,
+    PremiumResource,
     RacesResource,
     RankingsResource,
     RefereesResource,
@@ -72,6 +74,7 @@ class SportsAPI(SyncAPIClient):
     races: RacesResource
     series: SeriesResource
     exports: ExportsResource
+    premium: PremiumResource
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -94,6 +97,7 @@ class SportsAPI(SyncAPIClient):
         self.races = RacesResource(self)
         self.series = SeriesResource(self)
         self.exports = ExportsResource(self)
+        self.premium = PremiumResource(self)
 
 
 class AsyncSportsAPI(AsyncAPIClient):
@@ -120,6 +124,7 @@ class AsyncSportsAPI(AsyncAPIClient):
     races: AsyncRacesResource
     series: AsyncSeriesResource
     exports: AsyncExportsResource
+    premium: AsyncPremiumResource
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -142,3 +147,4 @@ class AsyncSportsAPI(AsyncAPIClient):
         self.races = AsyncRacesResource(self)
         self.series = AsyncSeriesResource(self)
         self.exports = AsyncExportsResource(self)
+        self.premium = AsyncPremiumResource(self)

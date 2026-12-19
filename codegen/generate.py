@@ -16,7 +16,8 @@ Rules:
   the union of the WebSocket frames (``Ws*`` objects with a ``type`` const).
 - ``resources.py``: one class per tag (``<Tag>Resource`` and ``Async<Tag>Resource``), one method
   per operation named ``snake_case(action)``. Path parameters are positional in path order,
-  query and body parameters keyword-only, snake-cased (``playerId`` → ``player_id``); an
+  query and body parameters keyword-only, snake-cased (``playerId`` → ``player_id``; a Python
+  keyword gets a trailing ``_``: ``from_``); an
   optional parameter defaults to ``None`` and is then not sent (the API applies its own
   default, named in the docstring). An operation with a ``page`` parameter and
   ``meta.hasNextPage`` also gets ``<method>_pages``.
@@ -52,6 +53,12 @@ def pascal(s: str) -> str:
 def snake(s: str) -> str:
     s = re.sub(r"[^A-Za-z0-9]+", "_", s)
     return re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", s).lower()
+
+
+def param_name(s: str) -> str:
+    """A parameter's Python name: snake-cased, a keyword with a trailing ``_`` (``from`` → ``from_``)."""
+    name = snake(s)
+    return f"{name}_" if keyword.iskeyword(name) else name
 
 
 ABBREVIATIONS = ("e.g.", "i.e.", "vs.", "etc.", "incl.", "approx.", "St.", "No.")
@@ -314,7 +321,8 @@ def generate(spec: Schema) -> dict[str, str]:
                         }
                     )
             sig_pos = [
-                f"{snake(p['name'])}: {tg.expr(p['schema'], base + pascal(p['name']))}" for p in path_params
+                f"{param_name(p['name'])}: {tg.expr(p['schema'], base + pascal(p['name']))}"
+                for p in path_params
             ]
             kw_params = query_params + body_params
             kw_sorted = sorted(kw_params, key=lambda p: not p.get("required", False))
@@ -322,15 +330,15 @@ def generate(spec: Schema) -> dict[str, str]:
             for p in kw_sorted:
                 t = tg.expr(p["schema"], base + pascal(p["name"]))
                 if p.get("required"):
-                    sig_kw.append(f"{snake(p['name'])}: {t}")
+                    sig_kw.append(f"{param_name(p['name'])}: {t}")
                 else:
-                    sig_kw.append(f"{snake(p['name'])}: {t} | None = None")
+                    sig_kw.append(f"{param_name(p['name'])}: {t} | None = None")
             fpath = path
             for p in path_params:
-                fpath = fpath.replace("{" + p["name"] + "}", "{path_segment(" + snake(p["name"]) + ")}")
+                fpath = fpath.replace("{" + p["name"] + "}", "{path_segment(" + param_name(p["name"]) + ")}")
             path_expr = f'f"{fpath}"' if path_params else f'"{fpath}"'
-            q_dict = "{" + ", ".join(f'"{p["name"]}": {snake(p["name"])}' for p in query_params) + "}"
-            b_dict = "{" + ", ".join(f'"{p["name"]}": {snake(p["name"])}' for p in body_params) + "}"
+            q_dict = "{" + ", ".join(f'"{p["name"]}": {param_name(p["name"])}' for p in query_params) + "}"
+            b_dict = "{" + ", ".join(f'"{p["name"]}": {param_name(p["name"])}' for p in body_params) + "}"
             doc = op["summary"]
             arg_docs = []
             for p in [*path_params, *kw_sorted]:
@@ -338,7 +346,7 @@ def generate(spec: Schema) -> dict[str, str]:
                 dflt = p["schema"].get("default")
                 if dflt is not None:
                     d += f" API default: ``{json.dumps(dflt)}``."
-                arg_docs.append(f"{snake(p['name'])}: {d}")
+                arg_docs.append(f"{param_name(p['name'])}: {d}")
             full_doc = "\n".join(wrap(doc, 92))
             if arg_docs:
                 full_doc += "\n\nArgs:\n" + "\n".join("\n".join(wrap(a, 88, "    ")) for a in arg_docs)
