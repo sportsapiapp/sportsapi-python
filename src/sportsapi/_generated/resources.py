@@ -3018,21 +3018,26 @@ class TrackingResource(SyncResource):
             ),
         )
 
-    def timeline(self, id: int) -> TrackingTimelineResponse:
+    def timeline(self, id: int, *, types: str | None = None) -> TrackingTimelineResponse:
         """
         The match timeline (basketball, ice hockey, darts; football and tennis since 2026-11-23,
         recorded live only): shots with their location, saves, penalties, goals, set pieces and
-        periods, oldest first; withdrawn events left out. Empty for a fixture without one. Since
-        2026-11-12. Enterprise plan only.
+        periods, oldest first; withdrawn events left out. Football’s state events (matchSituation,
+        possession; about 20 a minute in play) only when named in `types` (since 2026-12-20). Empty
+        for a fixture without one. Since 2026-11-12. Enterprise plan only.
 
         Args:
             id: Our numeric id.
+            types: Only these event types, comma-separated (up to 20; e.g. matchSituation,possession
+            or goal,card).
 
         ``GET /v2/fixtures/{id}/tracking/timeline`` (``tracking.timeline``)
         """
         return cast(
             "TrackingTimelineResponse",
-            self._client._request("GET", f"/v2/fixtures/{path_segment(id)}/tracking/timeline"),
+            self._client._request(
+                "GET", f"/v2/fixtures/{path_segment(id)}/tracking/timeline", query={"types": types}
+            ),
         )
 
 
@@ -3181,21 +3186,26 @@ class AsyncTrackingResource(AsyncResource):
             ),
         )
 
-    async def timeline(self, id: int) -> TrackingTimelineResponse:
+    async def timeline(self, id: int, *, types: str | None = None) -> TrackingTimelineResponse:
         """
         The match timeline (basketball, ice hockey, darts; football and tennis since 2026-11-23,
         recorded live only): shots with their location, saves, penalties, goals, set pieces and
-        periods, oldest first; withdrawn events left out. Empty for a fixture without one. Since
-        2026-11-12. Enterprise plan only.
+        periods, oldest first; withdrawn events left out. Football’s state events (matchSituation,
+        possession; about 20 a minute in play) only when named in `types` (since 2026-12-20). Empty
+        for a fixture without one. Since 2026-11-12. Enterprise plan only.
 
         Args:
             id: Our numeric id.
+            types: Only these event types, comma-separated (up to 20; e.g. matchSituation,possession
+            or goal,card).
 
         ``GET /v2/fixtures/{id}/tracking/timeline`` (``tracking.timeline``)
         """
         return cast(
             "TrackingTimelineResponse",
-            await self._client._arequest("GET", f"/v2/fixtures/{path_segment(id)}/tracking/timeline"),
+            await self._client._arequest(
+                "GET", f"/v2/fixtures/{path_segment(id)}/tracking/timeline", query={"types": types}
+            ),
         )
 
 
@@ -9238,7 +9248,7 @@ class PremiumResource(SyncResource):
     def sports(self) -> PremiumSportsResponse:
         """
         Every sport with premium odds and its counts of in-play events, pre-match events and
-        outrights. Premium odds: included on Business and Enterprise during the trial; 403
+        outrights. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
         `entitlement_required` otherwise.
 
         ``GET /v2/premium-odds/sports`` (``premium.sports``)
@@ -9250,7 +9260,7 @@ class PremiumResource(SyncResource):
     ) -> PremiumCompetitionsResponse:
         """
         The competitions of one sport with premium odds (e.g. the Premier League, the NBA), by
-        cursor. Premium odds: included on Business and Enterprise during the trial; 403
+        cursor. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
         `entitlement_required` otherwise.
 
         Args:
@@ -9273,8 +9283,8 @@ class PremiumResource(SyncResource):
 
     def competition(self, id: int) -> PremiumCompetitionResponse:
         """
-        One premium odds competition. Premium odds: included on Business and Enterprise during the
-        trial; 403 `entitlement_required` otherwise.
+        One premium odds competition. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds competition id.
@@ -9296,14 +9306,15 @@ class PremiumResource(SyncResource):
         from_: str | None = None,
         to: str | None = None,
         updated_since: str | None = None,
+        q: str | None = None,
         cursor: str | None = None,
         limit: int | None = None,
     ) -> PremiumEventsResponse:
         """
         Premium odds events (no markets), pre-match and in play unless `phase` says, by cursor.
         `from` – `to` spans at most 14 days. Events before the plan’s history are left out
-        (meta.historyFrom). Premium odds: included on Business and Enterprise during the trial; 403
-        `entitlement_required` otherwise.
+        (meta.historyFrom). Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9314,6 +9325,8 @@ class PremiumResource(SyncResource):
             from_: Start time from (ISO 8601).
             to: Start time to (ISO 8601).
             updated_since: Only events changed since (ISO 8601).
+            q: A name search (since 2026-12-21; e.g. arsenal): events whose home team, away team,
+            event name or competition name contains it, ignoring case and accents.
             cursor: The previous page’s meta.nextCursor.
             limit: Rows per page, 1–200. API default: ``50``.
 
@@ -9332,6 +9345,7 @@ class PremiumResource(SyncResource):
                     "from": from_,
                     "to": to,
                     "updatedSince": updated_since,
+                    "q": q,
                     "cursor": cursor,
                     "limit": limit,
                 },
@@ -9341,8 +9355,8 @@ class PremiumResource(SyncResource):
     def live_events(self, *, sport: str | None = None) -> PremiumLiveEventsResponse:
         """
         Every in-play premium odds event, each with its headline markets. The same state the
-        premiumOdds:live WebSocket channels keep current. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        premiumOdds:live WebSocket channels keep current. Premium Odds is in beta and currently
+        enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9357,8 +9371,8 @@ class PremiumResource(SyncResource):
 
     def event(self, id: int) -> PremiumEventResponse:
         """
-        One premium odds event. Premium odds: included on Business and Enterprise during the trial;
-        403 `entitlement_required` otherwise.
+        One premium odds event. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9380,7 +9394,7 @@ class PremiumResource(SyncResource):
     ) -> PremiumEventMarketsResponse:
         """
         An event with every premium odds market we hold for it, both phases unless filtered. Premium
-        odds: included on Business and Enterprise during the trial; 403 `entitlement_required`
+        Odds is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
         otherwise.
 
         Args:
@@ -9402,8 +9416,8 @@ class PremiumResource(SyncResource):
 
     def event_market(self, id: int, market_id: int) -> PremiumEventMarketResponse:
         """
-        One premium odds market of an event. Premium odds: included on Business and Enterprise
-        during the trial; 403 `entitlement_required` otherwise.
+        One premium odds market of an event. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9429,8 +9443,10 @@ class PremiumResource(SyncResource):
         limit: int | None = None,
     ) -> PremiumEventHistoryResponse:
         """
-        Every observed price change of an event, in order (no resampling), by cursor. Premium odds:
-        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+        Every observed price change of an event, in order (no resampling), by cursor. Changes before
+        meta.archivedBefore are read from our archive: the same points, maybe slower. Premium Odds
+        is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
+        otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9460,8 +9476,8 @@ class PremiumResource(SyncResource):
     def event_result(self, id: int) -> PremiumEventResultResponse:
         """
         The last state of an event that left play: its final status text and score; settlements when
-        the source publishes them. Premium odds: included on Business and Enterprise during the
-        trial; 403 `entitlement_required` otherwise.
+        the source publishes them. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9476,8 +9492,8 @@ class PremiumResource(SyncResource):
     def fixture_markets(self, id: int) -> PremiumFixtureMarketsResponse:
         """
         The premium odds markets of one of our fixtures, by exact odds references (404
-        `no_premium_event` when none is linked). Premium odds: included on Business and Enterprise
-        during the trial; 403 `entitlement_required` otherwise.
+        `no_premium_event` when none is linked). Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our fixture id.
@@ -9491,8 +9507,8 @@ class PremiumResource(SyncResource):
 
     def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
         """
-        The premium odds market types of one sport, the same ids across events. Premium odds:
-        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+        The premium odds market types of one sport, the same ids across events. Premium Odds is in
+        beta and currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9509,8 +9525,9 @@ class PremiumResource(SyncResource):
         self, *, date: str, sport: str | None = None, cursor: str | None = None, limit: int | None = None
     ) -> PremiumResultsResponse:
         """
-        The results of the premium odds events that ended on one UTC day, by cursor. Premium odds:
-        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+        The results of the premium odds events that ended on one UTC day, by cursor. Premium Odds is
+        in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
+        otherwise.
 
         Args:
             date: A UTC day, YYYY-MM-DD.
@@ -9540,8 +9557,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumOutrightsResponse:
         """
         Premium odds outrights (no markets), by cursor. Outrights closed before the plan’s history
-        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
-        the trial; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
+        and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9563,8 +9580,8 @@ class PremiumResource(SyncResource):
 
     def outright(self, id: int) -> PremiumOutrightResponse:
         """
-        One premium odds outright with its markets. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        One premium odds outright with its markets. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds outright id.
@@ -9585,7 +9602,7 @@ class PremiumResource(SyncResource):
     ) -> PremiumRacingMeetingsResponse:
         """
         The racing meetings of one UTC day (e.g. Ascot, Flemington, Belmont Park), each with its
-        races. Premium odds: included on Business and Enterprise during the trial; 403
+        races. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
         `entitlement_required` otherwise.
 
         Args:
@@ -9606,8 +9623,8 @@ class PremiumResource(SyncResource):
 
     def racing_meeting(self, id: int) -> PremiumRacingMeetingResponse:
         """
-        One racing meeting with its races. Premium odds: included on Business and Enterprise during
-        the trial; 403 `entitlement_required` otherwise.
+        One racing meeting with its races. Premium Odds is in beta and currently enabled on Business
+        and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds meeting id.
@@ -9626,8 +9643,8 @@ class PremiumResource(SyncResource):
         limit: int | None = None,
     ) -> PremiumNextRacesResponse:
         """
-        The races next to start. Premium odds: included on Business and Enterprise during the trial;
-        403 `entitlement_required` otherwise.
+        The races next to start. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.
@@ -9644,8 +9661,8 @@ class PremiumResource(SyncResource):
 
     def race(self, id: int) -> PremiumRaceResponse:
         """
-        One race card: runners, markets and status. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        One race card: runners, markets and status. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds race id.
@@ -9659,8 +9676,8 @@ class PremiumResource(SyncResource):
 
     def race_result(self, id: int) -> PremiumRaceResultResponse:
         """
-        A race’s placings and published dividends. Premium odds: included on Business and Enterprise
-        during the trial; 403 `entitlement_required` otherwise.
+        A race’s placings and published dividends. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds race id.
@@ -9681,8 +9698,8 @@ class PremiumResource(SyncResource):
         limit: int | None = None,
     ) -> PremiumRaceResultsResponse:
         """
-        The race results of one UTC day, by cursor. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        The race results of one UTC day, by cursor. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.
@@ -9710,8 +9727,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumAntepostResponse:
         """
         Ante-post races as outrights (no markets), by cursor. Those closed before the plan’s history
-        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
-        the trial; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
+        and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.
@@ -9736,7 +9753,7 @@ class AsyncPremiumResource(AsyncResource):
     async def sports(self) -> PremiumSportsResponse:
         """
         Every sport with premium odds and its counts of in-play events, pre-match events and
-        outrights. Premium odds: included on Business and Enterprise during the trial; 403
+        outrights. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
         `entitlement_required` otherwise.
 
         ``GET /v2/premium-odds/sports`` (``premium.sports``)
@@ -9748,7 +9765,7 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumCompetitionsResponse:
         """
         The competitions of one sport with premium odds (e.g. the Premier League, the NBA), by
-        cursor. Premium odds: included on Business and Enterprise during the trial; 403
+        cursor. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
         `entitlement_required` otherwise.
 
         Args:
@@ -9771,8 +9788,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def competition(self, id: int) -> PremiumCompetitionResponse:
         """
-        One premium odds competition. Premium odds: included on Business and Enterprise during the
-        trial; 403 `entitlement_required` otherwise.
+        One premium odds competition. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds competition id.
@@ -9794,14 +9811,15 @@ class AsyncPremiumResource(AsyncResource):
         from_: str | None = None,
         to: str | None = None,
         updated_since: str | None = None,
+        q: str | None = None,
         cursor: str | None = None,
         limit: int | None = None,
     ) -> PremiumEventsResponse:
         """
         Premium odds events (no markets), pre-match and in play unless `phase` says, by cursor.
         `from` – `to` spans at most 14 days. Events before the plan’s history are left out
-        (meta.historyFrom). Premium odds: included on Business and Enterprise during the trial; 403
-        `entitlement_required` otherwise.
+        (meta.historyFrom). Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9812,6 +9830,8 @@ class AsyncPremiumResource(AsyncResource):
             from_: Start time from (ISO 8601).
             to: Start time to (ISO 8601).
             updated_since: Only events changed since (ISO 8601).
+            q: A name search (since 2026-12-21; e.g. arsenal): events whose home team, away team,
+            event name or competition name contains it, ignoring case and accents.
             cursor: The previous page’s meta.nextCursor.
             limit: Rows per page, 1–200. API default: ``50``.
 
@@ -9830,6 +9850,7 @@ class AsyncPremiumResource(AsyncResource):
                     "from": from_,
                     "to": to,
                     "updatedSince": updated_since,
+                    "q": q,
                     "cursor": cursor,
                     "limit": limit,
                 },
@@ -9839,8 +9860,8 @@ class AsyncPremiumResource(AsyncResource):
     async def live_events(self, *, sport: str | None = None) -> PremiumLiveEventsResponse:
         """
         Every in-play premium odds event, each with its headline markets. The same state the
-        premiumOdds:live WebSocket channels keep current. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        premiumOdds:live WebSocket channels keep current. Premium Odds is in beta and currently
+        enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9855,8 +9876,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def event(self, id: int) -> PremiumEventResponse:
         """
-        One premium odds event. Premium odds: included on Business and Enterprise during the trial;
-        403 `entitlement_required` otherwise.
+        One premium odds event. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9878,7 +9899,7 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumEventMarketsResponse:
         """
         An event with every premium odds market we hold for it, both phases unless filtered. Premium
-        odds: included on Business and Enterprise during the trial; 403 `entitlement_required`
+        Odds is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
         otherwise.
 
         Args:
@@ -9900,8 +9921,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def event_market(self, id: int, market_id: int) -> PremiumEventMarketResponse:
         """
-        One premium odds market of an event. Premium odds: included on Business and Enterprise
-        during the trial; 403 `entitlement_required` otherwise.
+        One premium odds market of an event. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9927,8 +9948,10 @@ class AsyncPremiumResource(AsyncResource):
         limit: int | None = None,
     ) -> PremiumEventHistoryResponse:
         """
-        Every observed price change of an event, in order (no resampling), by cursor. Premium odds:
-        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+        Every observed price change of an event, in order (no resampling), by cursor. Changes before
+        meta.archivedBefore are read from our archive: the same points, maybe slower. Premium Odds
+        is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
+        otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9958,8 +9981,8 @@ class AsyncPremiumResource(AsyncResource):
     async def event_result(self, id: int) -> PremiumEventResultResponse:
         """
         The last state of an event that left play: its final status text and score; settlements when
-        the source publishes them. Premium odds: included on Business and Enterprise during the
-        trial; 403 `entitlement_required` otherwise.
+        the source publishes them. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds event id.
@@ -9974,8 +9997,8 @@ class AsyncPremiumResource(AsyncResource):
     async def fixture_markets(self, id: int) -> PremiumFixtureMarketsResponse:
         """
         The premium odds markets of one of our fixtures, by exact odds references (404
-        `no_premium_event` when none is linked). Premium odds: included on Business and Enterprise
-        during the trial; 403 `entitlement_required` otherwise.
+        `no_premium_event` when none is linked). Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our fixture id.
@@ -9989,8 +10012,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
         """
-        The premium odds market types of one sport, the same ids across events. Premium odds:
-        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+        The premium odds market types of one sport, the same ids across events. Premium Odds is in
+        beta and currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -10007,8 +10030,9 @@ class AsyncPremiumResource(AsyncResource):
         self, *, date: str, sport: str | None = None, cursor: str | None = None, limit: int | None = None
     ) -> PremiumResultsResponse:
         """
-        The results of the premium odds events that ended on one UTC day, by cursor. Premium odds:
-        included on Business and Enterprise during the trial; 403 `entitlement_required` otherwise.
+        The results of the premium odds events that ended on one UTC day, by cursor. Premium Odds is
+        in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
+        otherwise.
 
         Args:
             date: A UTC day, YYYY-MM-DD.
@@ -10038,8 +10062,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumOutrightsResponse:
         """
         Premium odds outrights (no markets), by cursor. Outrights closed before the plan’s history
-        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
-        the trial; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
+        and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -10061,8 +10085,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def outright(self, id: int) -> PremiumOutrightResponse:
         """
-        One premium odds outright with its markets. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        One premium odds outright with its markets. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds outright id.
@@ -10083,7 +10107,7 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumRacingMeetingsResponse:
         """
         The racing meetings of one UTC day (e.g. Ascot, Flemington, Belmont Park), each with its
-        races. Premium odds: included on Business and Enterprise during the trial; 403
+        races. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
         `entitlement_required` otherwise.
 
         Args:
@@ -10104,8 +10128,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def racing_meeting(self, id: int) -> PremiumRacingMeetingResponse:
         """
-        One racing meeting with its races. Premium odds: included on Business and Enterprise during
-        the trial; 403 `entitlement_required` otherwise.
+        One racing meeting with its races. Premium Odds is in beta and currently enabled on Business
+        and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds meeting id.
@@ -10124,8 +10148,8 @@ class AsyncPremiumResource(AsyncResource):
         limit: int | None = None,
     ) -> PremiumNextRacesResponse:
         """
-        The races next to start. Premium odds: included on Business and Enterprise during the trial;
-        403 `entitlement_required` otherwise.
+        The races next to start. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.
@@ -10142,8 +10166,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def race(self, id: int) -> PremiumRaceResponse:
         """
-        One race card: runners, markets and status. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        One race card: runners, markets and status. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds race id.
@@ -10157,8 +10181,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def race_result(self, id: int) -> PremiumRaceResultResponse:
         """
-        A race’s placings and published dividends. Premium odds: included on Business and Enterprise
-        during the trial; 403 `entitlement_required` otherwise.
+        A race’s placings and published dividends. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             id: Our premium odds race id.
@@ -10179,8 +10203,8 @@ class AsyncPremiumResource(AsyncResource):
         limit: int | None = None,
     ) -> PremiumRaceResultsResponse:
         """
-        The race results of one UTC day, by cursor. Premium odds: included on Business and
-        Enterprise during the trial; 403 `entitlement_required` otherwise.
+        The race results of one UTC day, by cursor. Premium Odds is in beta and currently enabled on
+        Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.
@@ -10208,8 +10232,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumAntepostResponse:
         """
         Ante-post races as outrights (no markets), by cursor. Those closed before the plan’s history
-        are left out (meta.historyFrom). Premium odds: included on Business and Enterprise during
-        the trial; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
+        and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.
