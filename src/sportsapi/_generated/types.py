@@ -910,6 +910,7 @@ __all__ = [
     "WsPong",
     "WsPremiumEventAdded",
     "WsPremiumEventRemoved",
+    "WsPremiumEventStale",
     "WsPremiumEventState",
     "WsPremiumMarket",
     "WsPremiumMarketRemoved",
@@ -1757,7 +1758,7 @@ PremiumMarketPhase: TypeAlias = Literal["prematch", "inplay"]
 
 PeriodKey: TypeAlias = "str"
 PremiumFixtureMarkets: TypeAlias = "PremiumEventMarkets | PremiumLinkedEventsMarkets"
-WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsRestored | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsScoutSnapshot | WsScoutScore | WsUnsubscribed | WsPing | WsPong | WsError | WsPremiumOddsSnapshot | WsPremiumPrice | WsPremiumMarket | WsPremiumMarketStatus | WsPremiumMarketRemoved | WsPremiumSelectionRemoved | WsPremiumEventState | WsPremiumEventAdded | WsPremiumEventRemoved"
+WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsRestored | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsScoutSnapshot | WsScoutScore | WsUnsubscribed | WsPing | WsPong | WsError | WsPremiumOddsSnapshot | WsPremiumPrice | WsPremiumMarket | WsPremiumMarketStatus | WsPremiumMarketRemoved | WsPremiumSelectionRemoved | WsPremiumEventState | WsPremiumEventAdded | WsPremiumEventRemoved | WsPremiumEventStale"
 
 
 class Country(TypedDict):
@@ -9286,6 +9287,12 @@ class PremiumEvent(TypedDict):
     refs: NotRequired[PremiumEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
     updatedAt: str
+    #: In play only (since 2026-12-19): true while no fresh data comes from the source for this event (its
+    #: prices are the last ones seen, not suspended by us).
+    stale: NotRequired[bool]
+    #: In play only; while `stale`, since when no fresh data has come for the event — the last change of it
+    #: we received (or, when none since, the time we began watching it); null when not stale.
+    staleSince: NotRequired[str | None]
 
 
 class PremiumSport(TypedDict):
@@ -9353,6 +9360,12 @@ class PremiumLiveEvent(TypedDict):
     refs: NotRequired[PremiumLiveEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
     updatedAt: str
+    #: In play only (since 2026-12-19): true while no fresh data comes from the source for this event (its
+    #: prices are the last ones seen, not suspended by us).
+    stale: NotRequired[bool]
+    #: In play only; while `stale`, since when no fresh data has come for the event — the last change of it
+    #: we received (or, when none since, the time we began watching it); null when not stale.
+    staleSince: NotRequired[str | None]
     #: The source’s headline markets for the sport (its in-play overview).
     headline: list[PremiumMarket]
 
@@ -9727,6 +9740,26 @@ class WsPremiumEventRemoved(TypedDict):
     eventId: int
     #: Ended, or no longer listed by the source.
     reason: Literal["ended", "removed"]
+
+
+class WsPremiumEventStale(TypedDict):
+    """
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport} (since 2026-12-19): an in-play event’s data stopped (`stale: true`) or comes again (`stale: false`), sent once on each change (an event may go stale again after another quiet spell). Set the event’s `stale` and `staleSince`. In play only: an event that leaves play while stale gets no `stale: false` (its `eventRemoved` ends it). Prices are not changed and markets not suspended by it: they are the last ones the source showed.
+    """
+
+    type: Literal["eventStale"]
+    channel: str
+    #: Previous seq + 1 on this channel.
+    seq: int
+    #: Server time, Unix milliseconds.
+    ts: int
+    #: Our premium odds event id.
+    eventId: int
+    #: True: no fresh data comes from the source for this event; false: it comes again.
+    stale: bool
+    #: While stale: since when no fresh data has come for the event — the last change of it we received
+    #: (or, when none since, the time we began watching it); null when not stale.
+    staleSince: str | None
 
 
 class Error(TypedDict):
