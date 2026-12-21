@@ -914,6 +914,7 @@ __all__ = [
     "WsPremiumEventRemoved",
     "WsPremiumEventStale",
     "WsPremiumEventState",
+    "WsPremiumEventUnlinked",
     "WsPremiumMarket",
     "WsPremiumMarketRemoved",
     "WsPremiumMarketStatus",
@@ -1761,7 +1762,7 @@ PremiumMarketPhase: TypeAlias = Literal["prematch", "inplay"]
 
 PeriodKey: TypeAlias = "str"
 PremiumFixtureMarkets: TypeAlias = "PremiumEventMarkets | PremiumLinkedEventsMarkets"
-WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsRestored | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsScoutSnapshot | WsScoutScore | WsUnsubscribed | WsPing | WsPong | WsError | WsPremiumOddsSnapshot | WsPremiumPrice | WsPremiumMarket | WsPremiumMarketStatus | WsPremiumMarketRemoved | WsPremiumSelectionRemoved | WsPremiumEventState | WsPremiumEventAdded | WsPremiumEventRemoved | WsPremiumEventStale"
+WsFrame: TypeAlias = "WsWelcome | WsSnapshot | WsDelta | WsFixture | WsRemoved | WsRestored | WsSubscribed | WsEvents | WsStatistics | WsLineups | WsPlayByPlay | WsPoints | WsPointByPoint | WsGames | WsMomentum | WsShotmap | WsRace | WsRaceSessions | WsRaceResults | WsOdds | WsBall | WsTrackedEvent | WsTimelineEvent | WsScoutSpots | WsRallyEvent | WsTrackingStatus | WsScoutSnapshot | WsScoutScore | WsUnsubscribed | WsPing | WsPong | WsError | WsPremiumOddsSnapshot | WsPremiumPrice | WsPremiumMarket | WsPremiumMarketStatus | WsPremiumMarketRemoved | WsPremiumSelectionRemoved | WsPremiumEventState | WsPremiumEventAdded | WsPremiumEventRemoved | WsPremiumEventStale | WsPremiumEventUnlinked"
 
 
 class Country(TypedDict):
@@ -9300,7 +9301,8 @@ class PremiumEvent(TypedDict):
     score: PremiumScore | None
     #: Null when the sport or phase has none.
     clock: PremiumClock | None
-    #: How many of its markets we serve (what GET /v2/premium-odds/events/{id}/markets lists).
+    #: How many of its served markets are not closed (GET /v2/premium-odds/events/{id}/markets also lists
+    #: the closed ones, with status closed).
     marketCount: int
     #: Pre-match only (since 2026-12-21): how much of this event’s market list we hold — `main` only the
     #: main lines, `full` the full market list.
@@ -9308,6 +9310,10 @@ class PremiumEvent(TypedDict):
     #: Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references
     #: name this event; null when none does yet.
     fixtureId: int | None
+    #: Present and true when this event’s home is our fixture’s away side and its away our home side
+    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read `home`,
+    #: `away`, scores and side-named selections the other…
+    sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
     #: The source’s own references, keyed by source.
@@ -9379,7 +9385,8 @@ class PremiumLiveEvent(TypedDict):
     score: PremiumScore | None
     #: Null when the sport or phase has none.
     clock: PremiumClock | None
-    #: How many of its markets we serve (what GET /v2/premium-odds/events/{id}/markets lists).
+    #: How many of its served markets are not closed (GET /v2/premium-odds/events/{id}/markets also lists
+    #: the closed ones, with status closed).
     marketCount: int
     #: Pre-match only (since 2026-12-21): how much of this event’s market list we hold — `main` only the
     #: main lines, `full` the full market list.
@@ -9387,6 +9394,10 @@ class PremiumLiveEvent(TypedDict):
     #: Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references
     #: name this event; null when none does yet.
     fixtureId: int | None
+    #: Present and true when this event’s home is our fixture’s away side and its away our home side
+    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read `home`,
+    #: `away`, scores and side-named selections the other…
+    sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
     #: The source’s own references, keyed by source.
@@ -9526,13 +9537,13 @@ class PremiumRunner(TypedDict):
     weight: str | None
     #: Recent form as shown ("x4713").
     form: str | None
-    #: Career runs and placings.
+    #: Career runs and placings; null while the source gives none (not yet available).
     record: PremiumRunnerRecord | None
-    #: Runs and placings at this course and distance.
+    #: Runs and placings at this course and distance; null while the source gives none (not yet available).
     courseDistanceRecord: PremiumRunnerCourseDistanceRecord | None
     #: As shown ("Bay - Gelding").
     description: str | None
-    #: Our CDN copy of the silks.
+    #: Our CDN copy of the silks; null until we copy them (not yet available).
     silkUrl: str | None
     #: Runner, non-runner or withdrawn.
     status: Literal["runner", "nonRunner", "withdrawn"]
@@ -9570,7 +9581,7 @@ class PremiumRace(TypedDict):
     raceClass: str | None
     #: Scheduled, off (running), finished or abandoned.
     status: Literal["scheduled", "off", "finished", "abandoned"]
-    #: Each-way terms; null when none.
+    #: Each-way terms as stated; null when none (win only) or when no fraction is stated.
     eachWay: PremiumEachWay | None
     #: The source’s written verdict, when it gives one.
     preview: str | None
@@ -9592,11 +9603,12 @@ class PremiumMeeting(TypedDict):
     name: str
     #: The region or country as shown; null when none.
     region: str | None
-    #: The meeting’s local date as the source groups it.
+    #: The UTC day of the meeting’s first race (the source gives no meeting dates yet: a meeting is the
+    #: races of one course close in time).
     date: str
-    #: The going as shown ("Good").
+    #: The going as shown ("Good"); null while the source gives none (not yet available).
     going: str | None
-    #: The surface as shown ("Turf", "All Weather").
+    #: The surface as shown ("Turf", "All Weather"); null while the source gives none (not yet available).
     surface: str | None
     #: Its races, in order.
     races: list[PremiumRaceRef]
@@ -9742,8 +9754,13 @@ class WsPremiumEventState(TypedDict):
     clock: NotRequired[PremiumClock | None]
     #: Scheduled start.
     startsAt: NotRequired[str | None]
-    #: Our fixture this event is now linked to.
+    #: Our fixture this event is now linked to; null when a link is withdrawn (a boxing or MMA name link
+    #: that no longer matches).
     fixtureId: NotRequired[int | None]
+    #: With `fixtureId`: Present and true when this event’s home is our fixture’s away side and its away
+    #: our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read
+    #: `home`, `away`, scores and side-named se…
+    sidesSwapped: NotRequired[bool]
     #: How much of the event’s market list we hold now (since 2026-12-21; see the event’s `coverage`).
     coverage: NotRequired[PremiumCoverage | None]
 
@@ -9799,6 +9816,26 @@ class WsPremiumEventStale(TypedDict):
     #: received (or, when none since, the time we began watching it); pre-match, since when its prices have
     #: been past their expected refresh.
     staleSince: str | None
+
+
+class WsPremiumEventUnlinked(TypedDict):
+    """
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport} (since 2026-12-21): the event left our fixture `fixtureId`. A client holding premium odds by our fixture drops this event, its markets and its prices from that fixture: they were never that bout’s. An `eventState` with the event’s new `fixtureId` (null when none) follows at once. The event itself stays: its channel, its markets and `GET /v2/premium-odds/events/{id}` go on as before.
+    """
+
+    type: Literal["eventUnlinked"]
+    channel: str
+    #: Previous seq + 1 on this channel.
+    seq: int
+    #: Server time, Unix milliseconds.
+    ts: int
+    #: Our premium odds event id.
+    eventId: int
+    #: Our fixture the event no longer belongs to.
+    fixtureId: int
+    #: Its boxing or MMA name link no longer matches (`unlinked`), or the event now belongs to another
+    #: fixture (`moved`).
+    reason: Literal["unlinked", "moved"]
 
 
 class Error(TypedDict):

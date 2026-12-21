@@ -9324,7 +9324,8 @@ class PremiumResource(SyncResource):
             phase: prematch, inplay or ended; default prematch and inplay.
             from_: Start time from (ISO 8601).
             to: Start time to (ISO 8601).
-            updated_since: Only events changed since (ISO 8601).
+            updated_since: Only events changed since (ISO 8601); a fixture link change (`fixtureId`,
+            `sidesSwapped`) counts.
             q: A name search (since 2026-12-21; e.g. arsenal): events whose home team, away team,
             event name or competition name contains it, ignoring case and accents.
             cursor: The previous page’s meta.nextCursor.
@@ -9829,7 +9830,8 @@ class AsyncPremiumResource(AsyncResource):
             phase: prematch, inplay or ended; default prematch and inplay.
             from_: Start time from (ISO 8601).
             to: Start time to (ISO 8601).
-            updated_since: Only events changed since (ISO 8601).
+            updated_since: Only events changed since (ISO 8601); a fixture link change (`fixtureId`,
+            `sidesSwapped`) counts.
             q: A name search (since 2026-12-21; e.g. arsenal): events whose home team, away team,
             event name or competition name contains it, ignoring case and accents.
             cursor: The previous page’s meta.nextCursor.
