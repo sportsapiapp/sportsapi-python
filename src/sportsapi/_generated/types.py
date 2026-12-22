@@ -4354,6 +4354,15 @@ class FixtureSummary(TypedDict):
     awayScore: float | None
 
 
+class MoneyChange(TypedDict):
+    """A change in an amount of money. Since 2026-11-25."""
+
+    #: The change in `currency` units: positive for a rise, negative for a fall.
+    amount: float
+    #: ISO 4217 currency code, e.g. "EUR".
+    currency: str
+
+
 class AgencyPlayer(TypedDict):
     """A player an agency represents, with his team and market value."""
 
@@ -4364,6 +4373,9 @@ class AgencyPlayer(TypedDict):
     team: TeamRef | None
     #: Estimated market value; null when the source has none.
     marketValue: Money | None
+    #: How much his market value changed lately: positive for a rise, negative for a fall; null when it did
+    #: not change or the source gives none, and on lists stored before 2026-12-22 until read again.
+    marketValueChange: MoneyChange | None
 
 
 class AgencyPlayerHighlight(TypedDict):
@@ -4439,15 +4451,6 @@ class AgencyContract(TypedDict):
     kind: AgencyContractKind | None
     #: The day it ends; null when the source has no date.
     contractUntil: str | None
-
-
-class MoneyChange(TypedDict):
-    """A change in an amount of money. Since 2026-11-25."""
-
-    #: The change in `currency` units: positive for a rise, negative for a fall.
-    amount: float
-    #: ISO 4217 currency code, e.g. "EUR".
-    currency: str
 
 
 class AgencyValueChange(TypedDict):
@@ -4635,7 +4638,7 @@ class StandingsGroup(TypedDict):
 
 class SearchFixture(TypedDict):
     """
-    What a `fixture` search hit says about the match (since 2026-11-04). Status, score and the rest: /v2/fixtures/{id}.
+    What a `fixture` search hit says about the match (since 2026-11-04). The live score, periods and the rest: /v2/fixtures/{id}.
     """
 
     #: Home team; null while the side is not decided yet.
@@ -4654,6 +4657,11 @@ class SearchFixture(TypedDict):
     #: Coarse match state at the time of the search (the source gives no finer state here); null when the
     #: source gives none.
     status: StatusType | None
+    #: The home side’s final score as the source shows it; null until the match is finished (a live score
+    #: is on /v2/fixtures/{id}), and when the source gives none.
+    homeScore: float | None
+    #: The away side’s final score, like homeScore.
+    awayScore: float | None
 
 
 class SearchRace(TypedDict):
@@ -4703,7 +4711,8 @@ class SearchResult(TypedDict):
     #: category is a country (since 2026-11-25); n…
     country: Country | None
     #: A `league` or `series` hit’s category, as LeagueRef.category: a country ("Kazakhstan"), a region
-    #: ("International"), a tour or a game; null for the other types.
+    #: ("International"), a tour or a game; since 2026-12-22 also a `race` hit’s: its championship
+    #: ("MotoGP", "Moto2"), which tells apart races of th…
     category: str | None
     #: A `team` hit: whether it is a national team; null for the other types.
     national: bool | None
@@ -5190,6 +5199,7 @@ class TopPlayerEntry(TypedDict):
     """One ranked player."""
 
     player: PlayerRef | None
+    #: The player’s team in the league season; for a player who changed clubs, one of them.
     team: TeamRef | None
     #: The ranked statistic for the player: `statistics[statistic]`.
     value: float | None
@@ -5199,7 +5209,7 @@ class TopPlayerEntry(TypedDict):
     playedEnough: bool | None
     #: Every numeric statistic the entry was ranked with — v2 keys, the same as the per-match statistic for
     #: the same quantity (season rules: `…PerMatch` = total ÷ matches, `…Per90` per 90 minutes, `average…`
-    #: a season mean, `…Percentage` 0–100, `<…
+    #: a season mean, `…Percentage` 0–100 (ex…
     statistics: dict[str, float]
 
 
@@ -5406,7 +5416,7 @@ class TopTeamEntry(TypedDict):
     matches: int | None
     #: Every numeric statistic the entry was ranked with — v2 keys, the same as the per-match statistic for
     #: the same quantity (season rules: `…PerMatch` = total ÷ matches, `…Per90` per 90 minutes, `average…`
-    #: a season mean, `…Percentage` 0–100, `<…
+    #: a season mean, `…Percentage` 0–100 (ex…
     statistics: dict[str, float]
 
 
@@ -5427,7 +5437,7 @@ class TeamSeasonStatistics(TypedDict):
 
     #: Season totals and averages — v2 keys, the same as the per-match statistic for the same quantity
     #: (season rules: `…PerMatch` = total ÷ matches, `…Per90` per 90 minutes, `average…` a season mean,
-    #: `…Percentage` 0–100, `<key>Against` the oppone…
+    #: `…Percentage` 0–100 (except baseball’s on-base…
     statistics: dict[str, float]
 
 
@@ -5635,10 +5645,11 @@ class PlayerStatistics(TypedDict):
     A player’s statistics for one league, season and type. Where the source keeps none for the league and season, built from the player’s lineup statistics of its finished fixtures (meta.source "lineups", since 2026-12-15): the keys are then the lineup statistics’ keys (LineupPlayer.statistics) plus appearances and averageRating, ratingBreakdown null; meta.teamFixtures, meta.teamFixturesWithLineups and meta.partial say how many of the team’s finished fixtures they could count.
     """
 
+    #: His team in the league season.
     team: TeamRef | None
     #: Season totals and averages — v2 keys, the same as the per-match statistic for the same quantity
     #: (season rules: `…PerMatch` = total ÷ matches, `…Per90` per 90 minutes, `average…` a season mean,
-    #: `…Percentage` 0–100, `<key>Against` the oppone…
+    #: `…Percentage` 0–100 (except baseball’s on-base…
     statistics: dict[str, float]
     #: Football: the season rating broken down by part of the game; null when the source has none (other
     #: sports, a season without ratings).
@@ -7498,7 +7509,9 @@ class CareerRecord(TypedDict):
 
 
 class PlayerCareerSeason(TypedDict):
-    """A player’s statistics in one competition, season and type — a row of his career table."""
+    """
+    A player’s statistics in one competition, season and type — a row of his career table. A season with several clubs has a row per club; baseball adds a total row (team null).
+    """
 
     #: The competition.
     league: LeagueRef
@@ -7510,8 +7523,8 @@ class PlayerCareerSeason(TypedDict):
     #: them).
     type: SeasonStatsType
     #: Season totals and averages — the same keys as /v2/players/{id}/statistics (season rules: `…PerMatch`
-    #: = total ÷ matches, `…Per90` per 90 minutes, `average…` a season mean, `…Percentage` 0–100, units in
-    #: the name).
+    #: = total ÷ matches, `…Per90` per 90 minutes, `average…` a season mean, `…Percentage` 0–100 (except
+    #: baseball’s on-base and slugging percenta…
     statistics: dict[str, float]
     #: Wins, draws and losses of his team in the matches he played in this row (since 2026-12-02).
     record: CareerRecord | None
@@ -9237,7 +9250,8 @@ class PremiumMarket(TypedDict):
 class PremiumScore(TypedDict):
     """The score as the premium odds source shows it."""
 
-    #: The score as shown ("2-1", "4-6,0-0").
+    #: The score as shown ("2-1", "4-6,0-0"), in the order of the event’s name: in “Away @ Home” the away
+    #: side’s figure is first.
     text: str | None
     #: The home side’s score as a number, when it is one.
     home: int | None
@@ -9316,6 +9330,9 @@ class PremiumEvent(TypedDict):
     sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
+    #: Any sport: only on a pre-match event we closed because its match is listed twice and runs under
+    #: another event (since 2026-12-22): that event’s id.
+    replacedBy: NotRequired[int]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
@@ -9400,6 +9417,9 @@ class PremiumLiveEvent(TypedDict):
     sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
+    #: Any sport: only on a pre-match event we closed because its match is listed twice and runs under
+    #: another event (since 2026-12-22): that event’s id.
+    replacedBy: NotRequired[int]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumLiveEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
@@ -9645,7 +9665,7 @@ class WsPremiumOddsSnapshot(TypedDict):
 
 class WsPremiumPrice(TypedDict):
     """
-    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event (no market is a headline one today, so these come on premiumOdds:event:{id} only): prices, lines or states of a market’s selections changed. Set those fields on each held selection (find it by `marketId` and `selectionId`); a moved line keeps its selection id. The frame has no `updatedAt`: a REST read gives the selection’s.
+    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event (no market is a headline one today, so these come on premiumOdds:event:{id} only): prices, lines or states of a market’s selections changed. Set those fields on each held selection (find it by `marketId` and `selectionId`); a moved line keeps its selection id. When a line moves, its price and the line can arrive in separate frames, up to about a second apart. The frame has no `updatedAt`: a REST read gives the selection’s.
     """
 
     type: Literal["price"]
@@ -9754,8 +9774,8 @@ class WsPremiumEventState(TypedDict):
     clock: NotRequired[PremiumClock | None]
     #: Scheduled start.
     startsAt: NotRequired[str | None]
-    #: Our fixture this event is now linked to; null when a link is withdrawn (a boxing or MMA name link
-    #: that no longer matches).
+    #: Our fixture this event is now linked to; null when a link is withdrawn (any sport: the event was
+    #: closed for the one its match runs under, or a boxing or MMA name link no longer matches).
     fixtureId: NotRequired[int | None]
     #: With `fixtureId`: Present and true when this event’s home is our fixture’s away side and its away
     #: our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read
@@ -9763,6 +9783,10 @@ class WsPremiumEventState(TypedDict):
     sidesSwapped: NotRequired[bool]
     #: How much of the event’s market list we hold now (since 2026-12-21; see the event’s `coverage`).
     coverage: NotRequired[PremiumCoverage | None]
+    #: The event that stands for this match now (since 2026-12-22; see the event’s `replacedBy`), right
+    #: after the `eventRemoved` that says the same; null when that is taken back: the event is on its own
+    #: again, and its markets follow as `market` f…
+    replacedBy: NotRequired[int | None]
 
 
 class WsPremiumEventAdded(TypedDict):
@@ -9781,7 +9805,7 @@ class WsPremiumEventAdded(TypedDict):
 
 class WsPremiumEventRemoved(TypedDict):
     """
-    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: the event left play (ended, or no longer listed). On the live channels drop it; on premiumOdds:event:{id} the channel stays open, and an `eventState` with the new `phase` usually follows.
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: the event left play (ended, or no longer listed). On the live channels drop it; on premiumOdds:event:{id} the channel stays open, and an `eventState` with the new `phase` usually follows. With `replacedBy` (since 2026-12-22, any sport) it is a pre-match event whose match is listed twice: sent once, a minute or so after the start; its markets are closed (`marketStatus`), and `premiumOdds:event:{replacedBy}` has the match. The live channels never held it, so there is nothing to drop on them.
     """
 
     type: Literal["eventRemoved"]
@@ -9792,8 +9816,12 @@ class WsPremiumEventRemoved(TypedDict):
     ts: int
     #: Our premium odds event id.
     eventId: int
-    #: Ended, or no longer listed by the source.
+    #: Ended, or no longer listed: by the source, or by us because the match runs under another event (then
+    #: with `replacedBy`).
     reason: Literal["ended", "removed"]
+    #: Any sport: only on a pre-match event we closed because its match is listed twice and runs under
+    #: another event (since 2026-12-22): that event’s id.
+    replacedBy: NotRequired[int]
 
 
 class WsPremiumEventStale(TypedDict):
@@ -9820,7 +9848,7 @@ class WsPremiumEventStale(TypedDict):
 
 class WsPremiumEventUnlinked(TypedDict):
     """
-    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport} (since 2026-12-21): the event left our fixture `fixtureId`. A client holding premium odds by our fixture drops this event, its markets and its prices from that fixture: they were never that bout’s. An `eventState` with the event’s new `fixtureId` (null when none) follows at once. The event itself stays: its channel, its markets and `GET /v2/premium-odds/events/{id}` go on as before.
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport} (since 2026-12-21): the event left our fixture `fixtureId`; it can come in any sport. A client holding premium odds by our fixture drops this event, its markets and its prices from that fixture: they do not belong to it. An `eventState` with the event’s new `fixtureId` (null when none) follows at once. The event itself stays: its channel, its markets and `GET /v2/premium-odds/events/{id}` go on as before.
     """
 
     type: Literal["eventUnlinked"]
@@ -9833,8 +9861,8 @@ class WsPremiumEventUnlinked(TypedDict):
     eventId: int
     #: Our fixture the event no longer belongs to.
     fixtureId: int
-    #: Its boxing or MMA name link no longer matches (`unlinked`), or the event now belongs to another
-    #: fixture (`moved`).
+    #: `unlinked`: the event was closed for the one its match runs under (any sport, see `replacedBy`), or
+    #: its boxing or MMA name link no longer matches.
     reason: Literal["unlinked", "moved"]
 
 

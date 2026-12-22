@@ -4473,7 +4473,7 @@ class PlayersResource(SyncResource):
         | None = None,
     ) -> PlayersStatisticsResponse:
         """
-        Season statistics in one league.
+        Season statistics in one league, over every club the player had in it.
 
         Args:
             id: Our numeric id.
@@ -4635,8 +4635,9 @@ class PlayersResource(SyncResource):
     def career(self, id: int) -> PlayersCareerResponse:
         """
         A player’s career table: his statistics per competition, season and type (club and
-        international), newest season first. Seasons that ended before the plan’s history are left
-        out (meta.historyFrom).
+        international), newest season first. A season with several clubs has a row per club;
+        baseball adds a total row with team null to every season, so summing all rows counts it
+        twice. Seasons that ended before the plan’s history are left out (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -4834,7 +4835,7 @@ class AsyncPlayersResource(AsyncResource):
         | None = None,
     ) -> PlayersStatisticsResponse:
         """
-        Season statistics in one league.
+        Season statistics in one league, over every club the player had in it.
 
         Args:
             id: Our numeric id.
@@ -4996,8 +4997,9 @@ class AsyncPlayersResource(AsyncResource):
     async def career(self, id: int) -> PlayersCareerResponse:
         """
         A player’s career table: his statistics per competition, season and type (club and
-        international), newest season first. Seasons that ended before the plan’s history are left
-        out (meta.historyFrom).
+        international), newest season first. A season with several clubs has a row per club;
+        baseball adds a total row with team null to every season, so summing all rows counts it
+        twice. Seasons that ended before the plan’s history are left out (meta.historyFrom).
 
         Args:
             id: Our numeric id.
