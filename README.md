@@ -10,7 +10,7 @@ pip install sportsapi
 uv add sportsapi
 ```
 
-From source: `pip install "git+https://github.com/sportsapiapp/sportsapi-python@v2.10.0"` (drop the
+From source: `pip install "git+https://github.com/sportsapiapp/sportsapi-python@v2.11.0"` (drop the
 tag for the latest `main`).
 
 Python ≥ 3.10. Dependencies: `httpx`, `websockets`, `typing-extensions`. Get an API key at

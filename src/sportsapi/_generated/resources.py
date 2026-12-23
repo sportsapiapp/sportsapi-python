@@ -3615,7 +3615,7 @@ class TeamsResource(SyncResource):
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
             category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them.
+            → 400 listing them; a season without leaderboards → an empty list.
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -4176,7 +4176,7 @@ class AsyncTeamsResource(AsyncResource):
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
             category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them.
+            → 400 listing them; a season without leaderboards → an empty list.
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -5281,7 +5281,7 @@ class LeaguesResource(SyncResource):
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
             category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them.
+            → 400 listing them; a season without leaderboards → an empty list.
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -5645,7 +5645,7 @@ class LeaguesResource(SyncResource):
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
             category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them.
+            → 400 listing them; a season without leaderboards → an empty list.
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -6448,7 +6448,7 @@ class AsyncLeaguesResource(AsyncResource):
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
             category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them.
+            → 400 listing them; a season without leaderboards → an empty list.
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -6820,7 +6820,7 @@ class AsyncLeaguesResource(AsyncResource):
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
             category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them.
+            → 400 listing them; a season without leaderboards → an empty list.
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -9510,8 +9510,9 @@ class PremiumResource(SyncResource):
 
     def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
         """
-        The premium odds market types of one sport, the same ids across events. Premium Odds is in
-        beta and currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
+        The premium odds market types of one sport, the same ids across events, each with the types
+        of the other phase that are the same bet (`counterparts`). Premium Odds is in beta and
+        currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -10016,8 +10017,9 @@ class AsyncPremiumResource(AsyncResource):
 
     async def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
         """
-        The premium odds market types of one sport, the same ids across events. Premium Odds is in
-        beta and currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
+        The premium odds market types of one sport, the same ids across events, each with the types
+        of the other phase that are the same bet (`counterparts`). Premium Odds is in beta and
+        currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,

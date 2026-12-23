@@ -205,7 +205,8 @@ class StreamState:
                 if isinstance(status, dict) and status.get("type") not in LIVE_TYPES:
                     del held[frame["id"]]
         elif ck == "scout":
-            # scoutScores / scoutScore:{id} (Enterprise, since 2026-12-16): one entry per fixture by id.
+            # scoutScores / scoutScore:{id} (Business and Enterprise, since 2026-12-16):
+            # one entry per fixture by id.
             entries = self._lists.setdefault(channel, {})
             if kind == "scoutSnapshot":
                 entries.clear()
@@ -373,7 +374,7 @@ class _Common:
 
     def scout_scores(self, channel: str = "scoutScores") -> dict[int, ScoutScoreEntry]:
         """The scout scores of the ``scoutScores`` or ``scoutScore:{id}`` channel by fixture id
-        (Enterprise, since 2026-12-16): the fastest available score from the live scout feed; may
+        (Business and Enterprise, since 2026-12-16): the fastest available score from the live scout feed; may
         rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative."""
         with self._lock:
             return cast("dict[int, ScoutScoreEntry]", copy.deepcopy(self._state.fixtures(channel)))

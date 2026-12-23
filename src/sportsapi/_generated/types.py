@@ -579,6 +579,7 @@ __all__ = [
     "PremiumSportRef",
     "PremiumSportsMeta",
     "PremiumSportsResponse",
+    "PremiumTypeCounterparts",
     "PrimaryPosition",
     "Race",
     "RaceCalendarDay",
@@ -2012,7 +2013,7 @@ class ScoutScoreSide(TypedDict):
 
 class ScoutScore(TypedDict):
     """
-    Enterprise: the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Each change is served by whichever arrives first, the scout feed or the canonical score; once the canonical score reaches it, the two agree. A corrected change (the scout takes it back, or the canonical score has not reached it within 30 seconds) is sent again at the canonical value. Values are copied from the scout rows, never computed; a part a row does not carry is the last value a complete row of the same game gave, or null. Games and point can be null for a moment after a game ends, until the scout feed gives the new game’s, and the games are null throughout a match tie-break (a deciding set played as one tie-break to 10); at a set end the new set (period) can lag a moment. The sets, the server and at stay. Since 2026-12-16; tennis. American football (since 2026-12-16): each side’s current only, the score of the play by play’s newest scoring row the moment it arrives — the canonical score takes the same row about 25 seconds later, once it has stood; a scoring play the source takes back (overturned on video review, or withdrawn) is corrected to the canonical value, rarely (4 of 867 live scoring rows measured), as is a value the canonical score has not reached within 35 seconds; a review merely opened corrects nothing.
+    Business and Enterprise: the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Each change is served by whichever arrives first, the scout feed or the canonical score; once the canonical score reaches it, the two agree. A corrected change (the scout takes it back, or the canonical score has not reached it within 30 seconds) is sent again at the canonical value. Values are copied from the scout rows, never computed; a part a row does not carry is the last value a complete row of the same game gave, or null. Games and point can be null for a moment after a game ends, until the scout feed gives the new game’s, and the games are null throughout a match tie-break (a deciding set played as one tie-break to 10); at a set end the new set (period) can lag a moment. The sets, the server and at stay. Since 2026-12-16; tennis. American football (since 2026-12-16): each side’s current only, the score of the play by play’s newest scoring row the moment it arrives — the canonical score takes the same row about 25 seconds later, once it has stood; a scoring play the source takes back (overturned on video review, or withdrawn) is corrected to the canonical value, rarely (4 of 867 live scoring rows measured), as is a value the canonical score has not reached within 35 seconds; a review merely opened corrects nothing.
     """
 
     home: ScoutScoreSide
@@ -2515,9 +2516,9 @@ class Fixture(TypedDict):
     playerStatisticsAvailable: bool | None
     #: True when the source has per-player heatmaps for the fixture; null when it does not say.
     playerHeatmapAvailable: bool | None
-    #: Enterprise only, on REST (left out on every other plan, on widget keys and in the AI chat): the
-    #: fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points);
-    #: the canonical score fields remain authoritat…
+    #: Business and Enterprise only, on REST (left out on every other plan, on widget keys and in the AI
+    #: chat): the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of
+    #: points); the canonical score fields rema…
     scoutScore: NotRequired[ScoutScore]
 
 
@@ -2675,7 +2676,8 @@ class RemovedFixture(TypedDict):
     A fixture the source deleted (/v2/fixtures/changed `meta.removed`, since 2026-12-14): drop it from what you hold. Should the source bring it back, it is listed as a fixture again at its next change.
     """
 
-    #: Our fixture id; /v2/fixtures/{id} answers 404 “the source removed this fixture”.
+    #: Our fixture id; /v2/fixtures/{id} and every endpoint below it answer 404 “the source removed this
+    #: fixture”.
     id: int
     #: When we recorded the removal.
     removedAt: str
@@ -5888,9 +5890,9 @@ class PlayerFixture(TypedDict):
     playerStatisticsAvailable: bool | None
     #: True when the source has per-player heatmaps for the fixture; null when it does not say.
     playerHeatmapAvailable: bool | None
-    #: Enterprise only, on REST (left out on every other plan, on widget keys and in the AI chat): the
-    #: fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points);
-    #: the canonical score fields remain authoritat…
+    #: Business and Enterprise only, on REST (left out on every other plan, on widget keys and in the AI
+    #: chat): the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of
+    #: points); the canonical score fields rema…
     scoutScore: NotRequired[ScoutScore]
     #: The player’s part in this fixture; null when the source lists nothing for it.
     playerMatch: PlayerMatch | None
@@ -6577,7 +6579,9 @@ class CupBlock(TypedDict):
     #: The second-listed participant; null when the slot is empty (a bye, or with home also null a slot not
     #: filled yet).
     away: CupParticipant | None
-    #: Whether the tie is decided (a participant is marked winner, or the source says it is over).
+    #: Whether the tie is decided: a participant is marked winner, the source says it is over, or it is one
+    #: match that began more than 7 days ago with a score that is not level (since 2026-12-23; the source
+    #: left some old snooker ties open: no win…
     finished: bool
     #: Whether one of its fixtures is being played now.
     inProgress: bool
@@ -6598,7 +6602,8 @@ class CupRound(TypedDict):
 
     #: Round order in the bracket, first round 1.
     order: int
-    #: Round name as the source writes it ("1/8", "Quarterfinals", "Round of 32", "Conference finals").
+    #: Round name as the source writes it ("1/8", "Quarterfinals", "Round of 32", "Conference finals");
+    #: null where it names none.
     name: str | None
     #: The round’s ties, top to bottom — every slot the source draws, filled or not (the final round can
     #: carry the 3rd-place match as its second tie).
@@ -8602,7 +8607,7 @@ class WsFixture(TypedDict):
 
 class WsRemoved(TypedDict):
     """
-    The fixture no longer exists: the source deleted it (a duplicate it created by mistake, an event it withdrew). Drop it — /v2/fixtures/{id} answers 404 “the source removed this fixture” from now on. Sent on fixture:{id}, and on livescores / sport:{slug} / league:{id} / team:{id} when the fixture was in the channel’s set. The same deletion is the `fixture.removed` webhook, a `removed` moment on /v2/livescores/wire and an entry in /v2/fixtures/changed `meta.removed`. Should the source bring the event back, a `restored` frame says so (since 2026-12-16), then it re-enters like any fixture: a `fixture` frame on the lists, a delta with its whole status on fixture:{id}. Since 2026-12-14.
+    The fixture no longer exists: the source deleted it (a duplicate it created by mistake, an event it withdrew). Drop it — /v2/fixtures/{id} and every endpoint below it answer 404 “the source removed this fixture” from now on. Sent on fixture:{id}, and on livescores / sport:{slug} / league:{id} / team:{id} when the fixture was in the channel’s set. The same deletion is the `fixture.removed` webhook, a `removed` moment on /v2/livescores/wire and an entry in /v2/fixtures/changed `meta.removed`. Should the source bring the event back, a `restored` frame says so (since 2026-12-16), then it re-enters like any fixture: a `fixture` frame on the lists, a delta with its whole status on fixture:{id}. Since 2026-12-14.
     """
 
     type: Literal["removed"]
@@ -9107,7 +9112,7 @@ class WsTrackingStatus(TypedDict):
 
 class WsScoutSnapshot(TypedDict):
     """
-    scoutScores / scoutScore:{fixtureId} (Enterprise, since 2026-12-16): the scout scores held, sent on subscribe and on resync in place of a snapshot frame (these channels never send `snapshot`). It comes right after a `subscribed` frame (replayed 0) whose seq it is at, and carries no seq of its own; the next scoutScore frame has that seq + 1. Replace what you hold for the channel.
+    scoutScores / scoutScore:{fixtureId} (Business and Enterprise, since 2026-12-16): the scout scores held, sent on subscribe and on resync in place of a snapshot frame (these channels never send `snapshot`). It comes right after a `subscribed` frame (replayed 0) whose seq it is at, and carries no seq of its own; the next scoutScore frame has that seq + 1. Replace what you hold for the channel.
     """
 
     type: Literal["scoutSnapshot"]
@@ -9121,7 +9126,7 @@ class WsScoutSnapshot(TypedDict):
 
 class WsScoutScore(TypedDict):
     """
-    scoutScores / scoutScore:{fixtureId} (Enterprise, since 2026-12-16): a fixture’s scout score changed — the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Replace the one you hold for the fixture. Only these channels carry it; no other channel’s frames or seq change because of it.
+    scoutScores / scoutScore:{fixtureId} (Business and Enterprise, since 2026-12-16): a fixture’s scout score changed — the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Replace the one you hold for the fixture. Only these channels carry it; no other channel’s frames or seq change because of it.
     """
 
     type: Literal["scoutScore"]
@@ -9191,11 +9196,12 @@ class PremiumSelection(TypedDict):
     name: str
     #: The source’s order within the market.
     order: int
-    #: The market’s column header when it has columns ("Over", "1").
+    #: The market’s column header when it has columns ("Over", "1"); null when it has none.
     column: str | None
-    #: Handicap or total exactly as stated ("+5.5", "-1.0,-1.5").
+    #: Handicap or total as text ("+5.5", "2.5"); null when there is none.
     line: str | None
-    #: The line as one number; null for a split line.
+    #: The line as one number; null when there is no line, or when its text is not one number (a split line
+    #: "-1.0,-1.5").
     lineValue: float | None
     price: PremiumPrice
     status: PremiumSelectionStatus
@@ -9227,7 +9233,7 @@ class PremiumMarket(TypedDict):
     group: str | None
     phase: PremiumMarketPhase
     status: PremiumMarketStatus
-    #: The market’s column headers as shown; null when it has none.
+    #: The market’s column headers; null when it has none.
     columns: list[str] | None
     #: "Next goal" family: which goal ("4th").
     goalNumber: str | None
@@ -9325,8 +9331,8 @@ class PremiumEvent(TypedDict):
     #: name this event; null when none does yet.
     fixtureId: int | None
     #: Present and true when this event’s home is our fixture’s away side and its away our home side
-    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read `home`,
-    #: `away`, scores and side-named selections the other…
+    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21; football and
+    #: basketball events, since 2026-12-23, when both team…
     sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
@@ -9337,7 +9343,8 @@ class PremiumEvent(TypedDict):
     refs: NotRequired[PremiumEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
     updatedAt: str
-    #: In play (since 2026-12-19): true while no fresh data comes from the source for this event.
+    #: In play (since 2026-12-19): true while no fresh data comes from the source for this event, be it in
+    #: an outage of the source or (since 2026-12-23) for this event alone while its match plays on.
     stale: NotRequired[bool]
     #: While `stale`: in play, since when no fresh data has come for the event — the last change of it we
     #: received (or, when none since, the time we began watching it); pre-match, since when its prices have
@@ -9374,12 +9381,27 @@ class PremiumCompetition(TypedDict):
     outrights: int
 
 
+class PremiumTypeCounterparts(TypedDict):
+    """
+    The market types of the other phase that are the same bet, settled the same way. Pre-match and in-play markets never share a type id.
+    """
+
+    #: What tells one selection from the next, before the match and in play alike: the same `column` and
+    #: the same `lineValue` and, where there is no line, the same `name` (null is equal to null).
+    match: Literal["line", "name"]
+    #: Our market type ids of the other phase.
+    typeIds: list[int]
+
+
 class PremiumMarketType(TypedDict):
     """A premium odds market type, the same id across events (filter markets with `type`)."""
 
     id: int
     sport: PremiumSportRef
     name: str
+    #: The types of the other phase that are the same bet: the in-play ones of a pre-match type, the
+    #: pre-match ones of an in-play type.
+    counterparts: PremiumTypeCounterparts | None
 
 
 class PremiumLiveEvent(TypedDict):
@@ -9412,8 +9434,8 @@ class PremiumLiveEvent(TypedDict):
     #: name this event; null when none does yet.
     fixtureId: int | None
     #: Present and true when this event’s home is our fixture’s away side and its away our home side
-    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read `home`,
-    #: `away`, scores and side-named selections the other…
+    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21; football and
+    #: basketball events, since 2026-12-23, when both team…
     sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
@@ -9424,7 +9446,8 @@ class PremiumLiveEvent(TypedDict):
     refs: NotRequired[PremiumLiveEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
     updatedAt: str
-    #: In play (since 2026-12-19): true while no fresh data comes from the source for this event.
+    #: In play (since 2026-12-19): true while no fresh data comes from the source for this event, be it in
+    #: an outage of the source or (since 2026-12-23) for this event alone while its match plays on.
     stale: NotRequired[bool]
     #: While `stale`: in play, since when no fresh data has come for the event — the last change of it we
     #: received (or, when none since, the time we began watching it); pre-match, since when its prices have
@@ -9778,8 +9801,8 @@ class WsPremiumEventState(TypedDict):
     #: closed for the one its match runs under, or a boxing or MMA name link no longer matches).
     fixtureId: NotRequired[int | None]
     #: With `fixtureId`: Present and true when this event’s home is our fixture’s away side and its away
-    #: our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read
-    #: `home`, `away`, scores and side-named se…
+    #: our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21;
+    #: football and basketball events, since 2026-12-…
     sidesSwapped: NotRequired[bool]
     #: How much of the event’s market list we hold now (since 2026-12-21; see the event’s `coverage`).
     coverage: NotRequired[PremiumCoverage | None]
