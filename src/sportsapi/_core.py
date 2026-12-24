@@ -232,11 +232,14 @@ class SyncAPIClient(_BaseClient):
         q = dict(query)
         page = int(q.get("page") or 0)
         read = 0
-        cursor: str | None = None
+        # A walk resumed from a cursor the caller holds: the cursor replaces the page.
+        given = q.pop("cursor", None)
+        cursor: str | None = given if isinstance(given, str) and given else None
         while max_pages is None or read < max_pages:
             # A page's meta.nextCursor (fixtures.list, 2026-11-23) is followed instead of a page
             # offset: it pins what was served, so a list changing between reads repeats or skips nothing.
             if cursor is None:
+                q.pop("cursor", None)
                 q["page"] = page
             else:
                 q.pop("page", None)
@@ -351,11 +354,14 @@ class AsyncAPIClient(_BaseClient):
         q = dict(query)
         page = int(q.get("page") or 0)
         read = 0
-        cursor: str | None = None
+        # A walk resumed from a cursor the caller holds: the cursor replaces the page.
+        given = q.pop("cursor", None)
+        cursor: str | None = given if isinstance(given, str) and given else None
         while max_pages is None or read < max_pages:
             # A page's meta.nextCursor (fixtures.list, 2026-11-23) is followed instead of a page
             # offset: it pins what was served, so a list changing between reads repeats or skips nothing.
             if cursor is None:
+                q.pop("cursor", None)
                 q["page"] = page
             else:
                 q.pop("page", None)

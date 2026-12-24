@@ -10,7 +10,7 @@ pip install sportsapi
 uv add sportsapi
 ```
 
-From source: `pip install "git+https://github.com/sportsapiapp/sportsapi-python@v2.11.0"` (drop the
+From source: `pip install "git+https://github.com/sportsapiapp/sportsapi-python@v2.12.0"` (drop the
 tag for the latest `main`).
 
 Python ≥ 3.10. Dependencies: `httpx`, `websockets`, `typing-extensions`. Get an API key at
@@ -167,6 +167,9 @@ only when the server closed it for a policy reason (key revoked, plan changed). 
 `unsubscribe()` and `close()` work while it runs; `async for frame in aclient.stream([...])`
 is the asyncio form. Every frame is a typed `WsFrame` — narrow it on `frame["type"]`.
 
+A resync brings the channel's state up to date, not the skipped frames themselves. When a `snapshot`
+comes that no subscribe asked for, read the match's events and statistics over REST again.
+
 A connection can die without a close (a sleep, a switch to another network): the stream drops
 one that brought nothing — not even the server's `ping` — for 2.5 heartbeats and connects again
 at once. After any reconnect it calls `on_reconnected(seconds_down)`; read REST again there for
@@ -183,5 +186,7 @@ frame that is not JSON is skipped and logged. A WebSocket protocol other than th
 (`sportsapi.PROTOCOL_VERSION`) is a `StreamError` — update the SDK. `connect_options` are passed
 to the `websockets` connect call (for example a `proxy`, or `source_address` / `local_addr` to bind
 a local address); the ticket goes through the client's `http_client`.
+
+After a skipped frame and a lost connection, frames you already received can arrive again, in order. If you count or sum frames, remember the `channel` + `seq` pairs you handled. Do not drop every frame with a `seq` below your highest: the missed frame is one of them.
 
 Docs: <https://sportsapi.app/docs> · OpenAPI: <https://api.sportsapi.app/v2/openapi.json>

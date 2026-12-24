@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import time
 from typing import Any
 
 import httpx
@@ -145,6 +146,52 @@ def test_state_seq_gap_asks_for_one_resync() -> None:
     assert s.handle(delta("sport:tennis", 14, 1, {})) == []  # already resyncing
     s.handle(snapshot("sport:tennis", 20, []))
     assert s.handle(delta("sport:tennis", 22, 1, {})) == [{"type": "resync", "channel": "sport:tennis"}]
+
+
+def test_state_resumes_from_before_an_unhealed_gap() -> None:
+    # 11 never arrived and the connection died before the resync was answered (2026-12-24).
+    s = StreamState(["fixture:7"])
+    s.handle(snapshot("fixture:7", 10, {**fx(7), "awayScore": {"current": 0}}))
+    assert s.handle(delta("fixture:7", 12, 7, {"homeScore": {"current": 1}})) != []
+    assert s.handle(delta("fixture:7", 13, 7, {"homeScore": {"current": 2}})) == []
+    assert s.subscribe_frames() == [{"type": "subscribe", "channel": "fixture:7", "lastSeq": 10}]
+    # The replay is no gap, and it fills the hole.
+    assert s.handle(delta("fixture:7", 11, 7, {"awayScore": {"current": 1}})) == []
+    assert s.handle(delta("fixture:7", 12, 7, {"homeScore": {"current": 1}})) == []
+    assert s.handle(delta("fixture:7", 13, 7, {"homeScore": {"current": 2}})) == []
+    held = s.single("fixture:7")
+    assert held is not None
+    assert (held["homeScore"]["current"], held["awayScore"]["current"]) == (2, 1)
+    assert s.subscribe_frames() == [{"type": "subscribe", "channel": "fixture:7", "lastSeq": 13}]
+
+
+def test_state_resumes_a_restored_fixture_cut_off_before_its_snapshot() -> None:
+    s = StreamState(["fixture:2"])
+    s.handle(snapshot("fixture:2", 5, None))
+    restored = {"type": "restored", "channel": "fixture:2", "seq": 6, "ts": 1, "id": 2, "sport": "football"}
+    assert s.handle(restored) == [{"type": "resync", "channel": "fixture:2"}]
+    assert s.subscribe_frames() == [{"type": "subscribe", "channel": "fixture:2", "lastSeq": 5}]
+    assert s.handle(restored) == [{"type": "resync", "channel": "fixture:2"}]
+
+
+def test_state_asks_again_when_a_resync_stays_unanswered(monkeypatch: pytest.MonkeyPatch) -> None:
+    s = StreamState(["tracking:7"])
+    empty: dict[str, Any] = {"fixtureId": 7, "tracking": None, "ball": [], "events": []}
+    ball = {"type": "ball", "channel": "tracking:7", "ts": 1, "id": 7, "sport": "tennis"}
+    s.handle(snapshot("tracking:7", 1, empty))
+    asked = [{"type": "resync", "channel": "tracking:7"}]
+    assert s.handle({**ball, "seq": 3, "frame": {"x": 3}}) == asked
+    later = time.monotonic() + 11
+    monkeypatch.setattr("sportsapi._stream.time.monotonic", lambda: later)
+    assert s.handle({**ball, "seq": 4, "frame": {"x": 4}}) == asked
+    held = s.single("tracking:7")
+    assert held is not None
+    assert held["ball"] == []  # in arrival order: waits for the snapshot
+    s.handle(snapshot("tracking:7", 4, {**empty, "ball": [{"x": 2}, {"x": 3}, {"x": 4}]}))
+    s.handle({**ball, "seq": 5, "frame": {"x": 5}})
+    held = s.single("tracking:7")
+    assert held is not None
+    assert [b["x"] for b in held["ball"]] == [2, 3, 4, 5]
 
 
 def test_state_odds_channel_merges_by_market_key() -> None:

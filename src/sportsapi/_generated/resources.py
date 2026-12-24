@@ -5444,8 +5444,8 @@ class LeaguesResource(SyncResource):
 
     def season_champions(self, id: int, *, season: int) -> LeaguesSeasonChampionsResponse:
         """
-        A season’s champion and runner-up with their title counts, and the finals MVP (NBA, NFL, …).
-        Every field null before the season is decided.
+        A season’s champion and runner-up with the finals series score (`seriesWins`: 4 and 1 is a
+        4–1 final), and the finals MVP (the NBA). Every field null before the season is decided.
 
         Args:
             id: Our numeric id.
@@ -6615,8 +6615,8 @@ class AsyncLeaguesResource(AsyncResource):
 
     async def season_champions(self, id: int, *, season: int) -> LeaguesSeasonChampionsResponse:
         """
-        A season’s champion and runner-up with their title counts, and the finals MVP (NBA, NFL, …).
-        Every field null before the season is decided.
+        A season’s champion and runner-up with the finals series score (`seriesWins`: 4 and 1 is a
+        4–1 final), and the finals MVP (the NBA). Every field null before the season is decided.
 
         Args:
             id: Our numeric id.

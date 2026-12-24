@@ -79,3 +79,19 @@ async def test_async_pages_follow_next_cursor_and_max_pages(aclient: AsyncSports
     assert [p["meta"]["page"] for p in pages] == [0, 1, 2]
     assert [c.request.url.params.get("cursor") for c in route.calls] == [None, "c1", "c2"]
     await aclient.aclose()
+
+
+@respx.mock
+async def test_pages_from_a_given_cursor_send_no_page(client: SportsAPI, aclient: AsyncSportsAPI) -> None:
+    # A walk resumed from a cursor the caller holds: the cursor replaces the page (2026-12-24).
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert "page" not in request.url.params
+        more = request.url.params["cursor"] == "c1"
+        meta = {"hasNextPage": more, "nextCursor": "c2" if more else None}
+        return httpx.Response(200, json={"data": [], "meta": meta})
+
+    route = respx.get(f"{BASE}/v2/fixtures").mock(side_effect=answer)
+    assert len(list(client.fixtures.list_pages(date="2026-11-22", cursor="c1"))) == 2
+    assert len([p async for p in aclient.fixtures.list_pages(date="2026-11-22", cursor="c1")]) == 2
+    assert [c.request.url.params.get("cursor") for c in route.calls] == ["c1", "c2", "c1", "c2"]
+    await aclient.aclose()

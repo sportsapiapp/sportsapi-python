@@ -58,6 +58,8 @@ SILENT_HEARTBEATS = 2.5
 """A connection that brought nothing (not even the server's ``ping``) for this many heartbeats is
 dead: a network change or a sleep can leave a socket the server dropped long ago with no close ever
 arriving (2026-11-14)."""
+RESYNC_RETRY = 10.0
+"""An unanswered ``resync`` is sent again with the channel's next frame after this many seconds."""
 
 
 log = logging.getLogger("sportsapi")
@@ -118,7 +120,9 @@ class StreamState:
         self.last_seq: dict[str, int] = {}
         self._lists: dict[str, dict[int, dict[str, Any]]] = {}
         self._single: dict[str, dict[str, Any] | None] = {}
-        self._resyncing: set[str] = set()
+        # A channel whose state misses something until its next full state: the last seq before that,
+        # and when its resync was sent.
+        self._gaps: dict[str, tuple[int | None, float]] = {}
         for ch in channels:
             self.add(ch)
 
@@ -136,7 +140,7 @@ class StreamState:
         self.last_seq.pop(channel, None)
         self._lists.pop(channel, None)
         self._single.pop(channel, None)
-        self._resyncing.discard(channel)
+        self._gaps.pop(channel, None)
         return True
 
     def subscribe_frame(self, channel: str) -> dict[str, Any]:
@@ -146,7 +150,17 @@ class StreamState:
         return frame
 
     def subscribe_frames(self) -> list[dict[str, Any]]:
-        """Every channel's subscribe, with ``lastSeq`` where one is held (after a reconnect)."""
+        """Every channel's subscribe for a new connection, with ``lastSeq`` where one is held.
+
+        A channel with a gap no full state has closed yet resumes from before it, so that the replay
+        brings the missed frames too.
+        """
+        for channel, (resume, _) in self._gaps.items():
+            if resume is None:
+                self.last_seq.pop(channel, None)
+            else:
+                self.last_seq[channel] = resume
+        self._gaps.clear()
         return [self.subscribe_frame(ch) for ch in self.channels]
 
     def fixtures(self, channel: str) -> dict[int, dict[str, Any]]:
@@ -162,28 +176,34 @@ class StreamState:
         channel, seq, kind = frame.get("channel"), frame.get("seq"), frame.get("type")
         if not isinstance(channel, str) or channel not in self.channels:
             return []
+        if isinstance(kind, str) and kind.lower().endswith("snapshot"):
+            self._gaps.pop(channel, None)
         if not isinstance(seq, int):
             # The scout channels' state carries no seq (the ``subscribed`` frame just before it gave it).
             if kind == "scoutSnapshot":
                 self._apply(channel, kind, frame)
             return []
         out: list[dict[str, Any]] = []
-        if kind in ("snapshot", "subscribed"):
-            self._resyncing.discard(channel)
-        else:
+        if kind not in ("snapshot", "subscribed"):
             last = self.last_seq.get(channel)
-            if last is not None and seq != last + 1 and channel not in self._resyncing:
-                self._resyncing.add(channel)
-                out.append({"type": "resync", "channel": channel})
+            # The source brought a removed fixture back (since 2026-12-16). A list gets it again in its
+            # ``fixture`` frame; a fixture channel holds None, which deltas cannot merge into, so it needs
+            # its full state.
+            restored = kind == "restored" and _kind(channel) == "fixture"
+            if restored or channel in self._gaps or (last is not None and seq != last + 1):
+                out = self._need_state(channel, last)
         self.last_seq[channel] = seq
         self._apply(channel, kind, frame)
-        if kind == "restored" and _kind(channel) == "fixture" and channel not in self._resyncing:
-            # The source brought a removed fixture back (since 2026-12-16). A list gets it again in its
-            # ``fixture`` frame; a fixture channel holds None, which deltas cannot merge into, so it asks
-            # for a fresh snapshot.
-            self._resyncing.add(channel)
-            out.append({"type": "resync", "channel": channel})
         return out
+
+    def _need_state(self, channel: str, last: int | None) -> list[dict[str, Any]]:
+        """Ask for the channel's full state; one request at a time, again when it stays unanswered."""
+        now = time.monotonic()
+        gap = self._gaps.get(channel)
+        if gap is not None and now - gap[1] < RESYNC_RETRY:
+            return []
+        self._gaps[channel] = (last if gap is None else gap[0], now)
+        return [{"type": "resync", "channel": channel}]
 
     def _apply(self, channel: str, kind: Any, frame: dict[str, Any]) -> None:
         ck = _kind(channel)
@@ -261,7 +281,8 @@ class StreamState:
             if kind == "snapshot":
                 data = frame.get("data")
                 self._single[channel] = copy.deepcopy(data) if isinstance(data, dict) else None
-            elif kind in _TRACKING_FRAMES:
+            elif kind in _TRACKING_FRAMES and channel not in self._gaps:
+                # Its lists are in arrival order: after a gap they wait for the full state (or the replay).
                 held_tracking = self._single.get(channel)
                 if held_tracking is not None:
                     merge_tracking(held_tracking, frame)
@@ -360,7 +381,7 @@ class _Common:
 
     @property
     def last_seq(self) -> dict[str, int]:
-        """Each channel's last seq — sent as ``lastSeq`` on a reconnect."""
+        """Each channel's last seq received (after a gap, a reconnect resumes from before it)."""
         with self._lock:
             return dict(self._state.last_seq)
 

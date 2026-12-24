@@ -1355,7 +1355,9 @@ TransferType: TypeAlias = Literal[
 AgencyTransferTag: TypeAlias = Literal[
     "fee", "freeTransfer", "loan", "endOfLoan", "freeAgent", "undisclosed", "other"
 ]
-AgencyHighlightKind: TypeAlias = Literal["contract", "injury", "teamOfTheWeek", "other"]
+AgencyHighlightKind: TypeAlias = Literal[
+    "contract", "injury", "teamOfTheWeek", "playerOfTheMatch", "playerOfTheSeason", "other"
+]
 AgencyContractKind: TypeAlias = Literal["dated", "loan", "freeAgent"]
 StandingsScoreUnit: TypeAlias = Literal["goals", "points", "runs", "sets", "maps", "frames", "legs"]
 SearchType: TypeAlias = Literal[
@@ -1471,6 +1473,7 @@ PlayerActionType: TypeAlias = Literal[
     "ballRecovery",
     "clearance",
     "block",
+    "touch",
     "other",
 ]
 PlayByPlayType: TypeAlias = Literal[
@@ -1618,7 +1621,16 @@ RacingVehicle: TypeAlias = Literal["car", "motorcycle"]
 PlayerStatisticsGroup: TypeAlias = Literal["summary", "attack", "defense", "passing", "goalkeeping", "other"]
 SportKind: TypeAlias = Literal["fixtures", "races"]
 RaceSessionType: TypeAlias = Literal[
-    "practice", "qualifying", "sprintQualifying", "sprint", "race", "stage", "other"
+    "practice",
+    "qualifying",
+    "sprintQualifying",
+    "sprint",
+    "race",
+    "stage",
+    "timeTrial",
+    "stageDay",
+    "afterStage",
+    "other",
 ]
 RaceResultState: TypeAlias = Literal[
     "classified", "didNotFinish", "didNotStart", "disqualified", "notClassified"
@@ -1682,6 +1694,7 @@ PitchOutcome: TypeAlias = Literal[
     "sacrificeFly",
     "sacrificeBunt",
     "fieldersChoice",
+    "catcherInterference",
     "other",
 ]
 HighlightProvider: TypeAlias = Literal["youtube", "x", "other"]
@@ -2314,9 +2327,8 @@ class Fixture(TypedDict):
     #: Start time: the scheduled start, replaced by the recorded kick-off once the source records it (the
     #: live feed sends it a few minutes after the start).
     startTime: str | None
-    #: When the match ended: our own record of the finish when we followed it live, else the source’s last
-    #: change of it when that lies within a plausible match length of the start (from the sport’s periods
-    #: and their length, or its usual length fo…
+    #: The final whistle; it is null when the source did not follow the match live, and whether a match is
+    #: over is told by status, never by endTime.
     endTime: str | None
     #: When the result last changed: the score (homeScore / awayScore `current` and `periods`), status
     #: (type or code), winner or result note — a goal, a new period, a game, leg or point won inside a set
@@ -2433,7 +2445,7 @@ class Fixture(TypedDict):
     #: Tennis: the court surface.
     surface: Surface | None
     #: Tennis: singles, doubles or team (a tie between nations, since 2026-11-24), on every fixture
-    #: endpoint, list and WebSocket snapshot; null for other sports and when the source says neither.
+    #: endpoint, list and WebSocket snapshot; null when the source says neither.
     discipline: MatchDiscipline | None
     #: Cricket: the toss, once made.
     toss: CricketToss | None
@@ -4960,7 +4972,8 @@ class TeamOfTheWeekPlayer(TypedDict):
 class TeamOfTheWeek(TypedDict):
     """The best-rated players of one round or week of a league season, as a line-up."""
 
-    #: The round or week this team is of (null only if the period list could not be read).
+    #: The round or week this team is of; null for an award team (/v2/leagues/{id}/award-teams/{teamId}: it
+    #: is of a whole season), and for a team of the week only if the period list could not be read.
     period: TeamOfTheWeekPeriod | None
     #: Formation, e.g. "3-4-3" (football) or "2-3" (basketball).
     formation: str | None
@@ -5239,15 +5252,17 @@ class TopPerformance(TypedDict):
 
 
 class ChampionEntry(TypedDict):
-    """A finalist of a league season with its title count."""
+    """A finalist (or conference champion) of a league season with its wins in the finals series."""
 
     team: TeamRef | None
-    #: The team’s titles in this competition counting this one (the source’s count).
+    #: Games the team won in the finals series: 4 for the champion and 1 for the runner-up is a 4–1 final.
+    seriesWins: int | None
+    #: Deprecated, always null since 2026-12-24: the source gives no title count per season.
     titles: int | None
 
 
 class SeasonChampions(TypedDict):
-    """The champion, runner-up and finals MVP of one league season (NBA, NFL, …). Since 2026-11-20."""
+    """The champion, runner-up and finals MVP of one league season (the NBA). Since 2026-11-20."""
 
     #: The season’s champion; null before it is decided.
     champion: ChampionEntry | None
@@ -5688,9 +5703,8 @@ class PlayerFixture(TypedDict):
     #: Start time: the scheduled start, replaced by the recorded kick-off once the source records it (the
     #: live feed sends it a few minutes after the start).
     startTime: str | None
-    #: When the match ended: our own record of the finish when we followed it live, else the source’s last
-    #: change of it when that lies within a plausible match length of the start (from the sport’s periods
-    #: and their length, or its usual length fo…
+    #: The final whistle; it is null when the source did not follow the match live, and whether a match is
+    #: over is told by status, never by endTime.
     endTime: str | None
     #: When the result last changed: the score (homeScore / awayScore `current` and `periods`), status
     #: (type or code), winner or result note — a goal, a new period, a game, leg or point won inside a set
@@ -5807,7 +5821,7 @@ class PlayerFixture(TypedDict):
     #: Tennis: the court surface.
     surface: Surface | None
     #: Tennis: singles, doubles or team (a tie between nations, since 2026-11-24), on every fixture
-    #: endpoint, list and WebSocket snapshot; null for other sports and when the source says neither.
+    #: endpoint, list and WebSocket snapshot; null when the source says neither.
     discipline: MatchDiscipline | None
     #: Cricket: the toss, once made.
     toss: CricketToss | None
@@ -5993,8 +6007,7 @@ class OddsMarket(TypedDict):
     line: float | None
     #: In-play prices (true once the match is under way and the bookmaker trades it live).
     live: bool
-    #: Trading suspended right now (after a goal, a red card, a VAR check …): the prices shown cannot be
-    #: taken.
+    #: Trading suspended (after a goal, a red card, a VAR check …): the prices shown cannot be taken.
     suspended: bool
     #: The choices in the bookmaker’s order (home before away; draw / "no goal" in the middle).
     choices: list[OddsChoice]
@@ -6333,7 +6346,7 @@ class PlayerAction(TypedDict):
     end: ActionPoint | None
     #: Whether it came off: a completed pass or cross, a won take-on or tackle.
     successful: bool | None
-    #: A pass or cross that led to a shot.
+    #: A pass, cross or touch that led to a shot.
     keyPass: bool | None
     #: The source flags the pass or cross as a long ball (its flag can count more than the lineups’
     #: totalLongBalls statistic).
@@ -6572,6 +6585,9 @@ class CupBlock(TypedDict):
     #: The tie’s slot in its round, top to bottom, as the source draws the bracket: ascending, but not
     #: always 1..n — a round with byes or teams entering later leaves gaps (UCL qualifiers 15, 16, 19, …).
     order: int
+    #: Which tie of the bracket’s final round this is: "Final" or "3rd place" (the match of the
+    #: semi-finals’ losers, drawn beside the final).
+    label: Literal["Final", "3rd place"] | None
     #: The first-listed participant (home in the first leg / higher seed); null when the slot is empty —
     #: with away also null, a slot the source draws before anyone reaches it (a later round, the 3rd-place
     #: match).
@@ -6911,7 +6927,8 @@ class RaceSummary(TypedDict):
     #: First day of the race (UTC): its first session’s (stage’s) day once we hold its sessions (since
     #: 2026-11-25 in motorsport too: the source dates many events a day early); else the source’s date.
     startDate: str | None
-    #: Last day of the race (UTC), as the source dates the event; null when it gives none.
+    #: Last day of the race (UTC): the source’s date, never before the day of its last session; null when
+    #: the source gives none.
     endDate: str | None
     #: Host country.
     country: Country | None
@@ -6959,7 +6976,8 @@ class Race(TypedDict):
     #: First day of the race (UTC): its first session’s (stage’s) day once we hold its sessions (since
     #: 2026-11-25 in motorsport too: the source dates many events a day early); else the source’s date.
     startDate: str | None
-    #: Last day of the race (UTC), as the source dates the event; null when it gives none.
+    #: Last day of the race (UTC): the source’s date, never before the day of its last session; null when
+    #: the source gives none.
     endDate: str | None
     #: Host country.
     country: Country | None
@@ -7063,7 +7081,9 @@ class CyclingStanding(TypedDict):
 class RaceResult(TypedDict):
     """One competitor’s line in a session’s or a race’s classification."""
 
-    #: Place; null for a competitor out of the classification (see `state`).
+    #: Place; null for a competitor out of the classification (see `state`), except one the source words
+    #: "Retired" and gives a place (WRC; since 2026-12-24): another competitor, one who finished included,
+    #: can have the same place.
     position: int | None
     #: The driver / rider (a TeamRef, kind individual).
     competitor: TeamRef | None
@@ -7100,15 +7120,15 @@ class RaceResult(TypedDict):
     pitStops: int | None
     #: Total time in ms (race / stage), or the best lap (practice, qualifying).
     timeMs: int | None
-    #: Behind the winner in ms; null for the winner and the out, for a lapped row the source gives none (or
-    #: only a +0.000 placeholder) for, and when the source recorded no time for a classified rider; a gap
-    #: the source states is kept, lapped or no…
+    #: Behind the winner in ms (practice, qualifying: behind the fastest lap); null for the winner and the
+    #: out, for a lapped row the source gives none (or only a +0.000 placeholder) for, and when the source
+    #: recorded no time for a classified compe…
     gapMs: int | None
     #: Behind the competitor one place ahead in ms; null for the winner and the out, for a lapped row the
     #: source gives none (or only a +0.000 placeholder) for, and when the source recorded no time for a
-    #: classified rider; a gap the source states i…
+    #: classified competitor; a gap the source sta…
     intervalMs: int | None
-    #: The competitor’s fastest lap in ms (races).
+    #: The competitor’s fastest lap in ms.
     bestLapMs: int | None
     #: Lap on which it was set.
     bestLapNumber: int | None
@@ -7355,7 +7375,7 @@ class TeamRaceDriver(TypedDict):
 
     #: The constructor’s driver.
     driver: TeamRef | None
-    #: His place; null when not classified.
+    #: His place; null when not classified (one the source words "Retired" keeps the place it states).
     position: int | None
     #: Behind the winner in ms; null for the winner and when out or lapped.
     gapMs: int | None
@@ -7370,7 +7390,7 @@ class TeamRaceResult(TypedDict):
     #: The race (a race weekend; its main race is what the result is of).
     race: RaceSummary
     #: A driver’s place, or the constructor’s place among constructors; null when not classified (see
-    #: `state`).
+    #: `state`), except a driver the source words "Retired" and gives a place.
     position: int | None
     #: Championship points scored there.
     points: float | None
@@ -8698,7 +8718,7 @@ class WsStatistics(TypedDict):
 
 class WsLineups(TypedDict):
     """
-    fixture:{id} channels of fixtures in play: the lineups changed — the whole object, as GET /v2/fixtures/{id}/lineups (per-player statistics included). Polled every 30 s while subscribed until they are confirmed and unchanged for 10 minutes; substitutions arrive as events.
+    fixture:{id} channels: the lineups changed — the whole object, as GET /v2/fixtures/{id}/lineups (per-player statistics included). Before kick-off: when the source announces them, and football’s confirmed lineups are read again every minute from 10 minutes before the start until play begins (at most 30 minutes past the scheduled start), a frame only when the lineup itself changed (since 2026-12-24). In play: read every 10 s while subscribed, sent only on a change; substitutions arrive as events too.
     """
 
     type: Literal["lineups"]
@@ -9235,7 +9255,8 @@ class PremiumMarket(TypedDict):
     status: PremiumMarketStatus
     #: The market’s column headers; null when it has none.
     columns: list[str] | None
-    #: "Next goal" family: which goal ("4th").
+    #: Which goal an in-play “Nth Goal” or “Nth Goal Method” market is about ("4th"); null on every other
+    #: market.
     goalNumber: str | None
     #: Marked as an enhanced-price market.
     enhanced: bool
@@ -9483,6 +9504,10 @@ class PremiumPricePoint(TypedDict):
     at: str
     #: Our premium odds market id.
     marketId: int
+    #: The market’s name at that moment: a market can move on from “1st Goal” to “2nd Goal” under one id.
+    marketName: str | None
+    #: The market’s goalNumber at that moment ("2nd"); null where marketName is null or names no goal.
+    goalNumber: str | None
     #: Our premium odds selection id.
     selectionId: int
     price: PremiumPrice
