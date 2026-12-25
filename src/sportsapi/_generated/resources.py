@@ -64,6 +64,7 @@ from .types import (
     FixturesWinningOddsResponse,
     FixturesWinProbabilityResponse,
     FixturesWinProbabilitySourceResponse,
+    KeyGetResponse,
     LeaguesAwardsResponse,
     LeaguesAwardTeamResponse,
     LeaguesAwardTeamsResponse,
@@ -221,8 +222,9 @@ class SportsResource(SyncResource):
         """
         What the API covers, counted from our own data: entities with a SportsAPI id (leagues,
         teams, players, fixtures, …), each sport’s league directory (categories and leagues) and its
-        headline competitions with how far back their seasons go. Totals are recounted hourly, the
-        directories daily. Since 2026-11-12.
+        headline competitions with how far back their seasons go. For motorsport and cycling the
+        headline ids are series ids (`kind: series`): use them with /v2/series/{id}, not as league=.
+        Totals are recounted hourly, the directories daily.
 
         ``GET /v2/coverage`` (``sports.coverage``)
         """
@@ -245,12 +247,43 @@ class AsyncSportsResource(AsyncResource):
         """
         What the API covers, counted from our own data: entities with a SportsAPI id (leagues,
         teams, players, fixtures, …), each sport’s league directory (categories and leagues) and its
-        headline competitions with how far back their seasons go. Totals are recounted hourly, the
-        directories daily. Since 2026-11-12.
+        headline competitions with how far back their seasons go. For motorsport and cycling the
+        headline ids are series ids (`kind: series`): use them with /v2/series/{id}, not as league=.
+        Totals are recounted hourly, the directories daily.
 
         ``GET /v2/coverage`` (``sports.coverage``)
         """
         return cast("SportsCoverageResponse", await self._client._arequest("GET", "/v2/coverage"))
+
+
+class KeyResource(SyncResource):
+    """``key`` operations."""
+
+    def get(self) -> KeyGetResponse:
+        """
+        Your key: its plan, what it may do and how many requests are left. Not counted in the quota,
+        but under the per-minute limit (60 a minute on Free, which has none). It also answers when
+        the quota is used up or the Free trial has ended. A widget key is told only what the widget
+        may do.
+
+        ``GET /v2/key`` (``key.get``)
+        """
+        return cast("KeyGetResponse", self._client._request("GET", "/v2/key"))
+
+
+class AsyncKeyResource(AsyncResource):
+    """``key`` operations (async)."""
+
+    async def get(self) -> KeyGetResponse:
+        """
+        Your key: its plan, what it may do and how many requests are left. Not counted in the quota,
+        but under the per-minute limit (60 a minute on Free, which has none). It also answers when
+        the quota is used up or the Free trial has ended. A widget key is told only what the widget
+        may do.
+
+        ``GET /v2/key`` (``key.get``)
+        """
+        return cast("KeyGetResponse", await self._client._arequest("GET", "/v2/key"))
 
 
 class LivescoresResource(SyncResource):
@@ -345,9 +378,9 @@ class LivescoresResource(SyncResource):
         """
         The live wire: the moments of the `livescores` channel of the last 7 days — scores, red
         cards, kick-offs, new periods, breaks and full times, and the removal of a fixture the
-        source deleted (kind removed, since 2026-12-14) — newest first, each with the score and
-        status right after it and the sides’ names, so a ticker starts filled before the WebSocket
-        sends anything. Since 2026-11-16. Business and Enterprise plans only.
+        source deleted (kind removed) — newest first, each with the score and status right after it
+        and the sides’ names, so a ticker starts filled before the WebSocket sends anything.
+        Business and Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -462,9 +495,9 @@ class AsyncLivescoresResource(AsyncResource):
         """
         The live wire: the moments of the `livescores` channel of the last 7 days — scores, red
         cards, kick-offs, new periods, breaks and full times, and the removal of a fixture the
-        source deleted (kind removed, since 2026-12-14) — newest first, each with the score and
-        status right after it and the sides’ names, so a ticker starts filled before the WebSocket
-        sends anything. Since 2026-11-16. Business and Enterprise plans only.
+        source deleted (kind removed) — newest first, each with the score and status right after it
+        and the sides’ names, so a ticker starts filled before the WebSocket sends anything.
+        Business and Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -531,21 +564,20 @@ class FixturesResource(SyncResource):
         """
         Fixtures kicking off on one UTC day — one league, one category (a country, region or tour:
         every league of it in one call), one country of a sport, a sport ten leagues per page, or
-        (without sport, league or category; since 2026-11-24) every sport: the sports in a fixed
-        order, each sport’s leagues as its day lists them, ten leagues a page across sports, walked
-        with cursor (thousands of fixtures on a busy day; /v2/fixtures/summary has the same in
-        brief). A fixture appears once in a whole day walk, over every page of its cursor, under its
-        own league (the one /v2/fixtures/{id} gives): a list the source still keeps it in after
-        moving it to another league leaves it out (since 2026-12-16; once per answer since
-        2026-11-29); a single league’s or category’s day keeps it unless its own league’s row is in
-        the same answer.
+        (without sport, league or category) every sport: the sports in a fixed order, each sport’s
+        leagues as its day lists them, ten leagues a page across sports, walked with cursor
+        (thousands of fixtures on a busy day; /v2/fixtures/summary has the same in brief). A fixture
+        appears once in a whole day walk, over every page of its cursor, under its own league (the
+        one /v2/fixtures/{id} gives): a list the source still keeps it in after moving it to another
+        league leaves it out; a single league’s or category’s day keeps it unless its own league’s
+        row is in the same answer.
 
         Args:
             date: UTC day, YYYY-MM-DD.
             sport: Sport slug.
-            league: A league id (one page: page must be 0).
+            league: A league id: all of that league’s fixtures that day in one answer.
             category: A category id from /v2/categories or /v2/fixtures/counts: every league of that
-            country / region / tour on the day, by start time (one page: page must be 0).
+            country / region / tour on the day, by start time, in one answer.
             country: With sport: a two-letter Country.code (EN, ES, US, …; case-insensitive) — the
             day of that country’s categories in the sport (one page).
             page: With sport alone: page 0–99, so by page number the first 100 pages of the day; a
@@ -684,14 +716,14 @@ class FixturesResource(SyncResource):
         The same days as /v2/fixtures, the same parameters and cursor paging, each fixture in brief
         (FixtureSummary: id, sport, league, sides, start, state, score), 50 leagues a page instead
         of 10 (a page holds a few hundred rows, up to about 1,500) — a whole day of every sport in a
-        few dozen requests. Since 2026-11-24.
+        few dozen requests.
 
         Args:
             date: UTC day, YYYY-MM-DD.
             sport: Sport slug.
-            league: A league id (one page: page must be 0).
+            league: A league id: all of that league’s fixtures that day in one answer.
             category: A category id from /v2/categories or /v2/fixtures/counts: every league of that
-            country / region / tour on the day, by start time (one page: page must be 0).
+            country / region / tour on the day, by start time, in one answer.
             country: With sport: a two-letter Country.code (EN, ES, US, …; case-insensitive) — the
             day of that country’s categories in the sport (one page).
             page: With sport alone: page 0–99, so by page number the first 100 pages of the day; a
@@ -822,7 +854,7 @@ class FixturesResource(SyncResource):
     ) -> FixturesTrendingResponse:
         """
         The fixtures trending in one country now — every sport, today and the next days, in the
-        source’s order (its ranking for that country). Lists differ by country. Since 2026-11-24.
+        source’s order (its ranking for that country). Lists differ by country.
 
         Args:
             country: A two-letter Country.code (US, GB, ES, …; case-insensitive).
@@ -877,8 +909,8 @@ class FixturesResource(SyncResource):
         at any time — oldest change first, each with its `updatedAt`. Poll it with the newest
         updatedAt you hold to keep stored results right without the WebSocket. A re-read with
         nothing changed lists nothing. A fixture the source deleted is not in `data` but in
-        `meta.removed` (its id and removedAt, at its place in the walk; since 2026-12-14): drop it.
-        Changes of the last 2 seconds wait for the next poll. Since 2026-12-10.
+        `meta.removed` (its id and removedAt, at its place in the walk): drop it. Changes of the
+        last 2 seconds wait for the next poll.
 
         Args:
             since: Only fixtures changed after this instant (ISO 8601, exclusive), at most 7 days
@@ -1125,9 +1157,8 @@ class FixturesResource(SyncResource):
 
     def win_probability_source(self, id: int) -> FixturesWinProbabilitySourceResponse:
         """
-        The same as /v2/fixtures/{id}/win-probability (this path served the source’s NFL curve until
-        2026-11-21 and answers again). Prefer /win-probability. Pro, Business and Enterprise plans
-        only.
+        The same as /v2/fixtures/{id}/win-probability. Prefer /win-probability. Pro, Business and
+        Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -1167,10 +1198,11 @@ class FixturesResource(SyncResource):
     ) -> FixturesStandingsResponse:
         """
         The table the fixture belongs to, from the competition it is played in as the source’s match
-        page shows it (an NBA Cup group game: the regular season’s tables; since 2026-12-05), else
-        its league season: the group named like its group or stage, else the group holding both
-        teams, else the source’s default table (meta.matchedBy says which: only, stage, teams, team,
-        primary). Same rows as /v2/leagues/{id}/standings. Since 2026-12-01.
+        page shows it (an NBA Cup group game: the regular season’s tables), else its league season:
+        the group named like its group or stage, else the group holding both teams, else the
+        source’s default table (meta.matchedBy says which: only, stage, teams, team, primary). A
+        home or away table that counts no match while the league season’s own does is replaced by
+        that one. Same rows as /v2/leagues/{id}/standings.
 
         Args:
             id: Our numeric id.
@@ -1315,7 +1347,7 @@ class FixturesResource(SyncResource):
         Betting odds of a fixture: every market one bookmaker prices — result, double chance,
         totals, handicaps, … — with opening and current prices (decimal and fractional), suspension
         and, after the match, the winning choices. Empty when it prices none. Live prices: the
-        odds:{id} WebSocket channel. Since 2026-11-04. Business and Enterprise plans only.
+        odds:{id} WebSocket channel. Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -1331,7 +1363,7 @@ class FixturesResource(SyncResource):
         Winning odds of a fixture: each side’s win price (one bookmaker’s), the chance it implies
         and how often sides at that price actually won — the data source’s own figures. A side is
         null where the source has none; both null for most fixtures outside the bigger leagues.
-        Since 2026-11-06. Business and Enterprise plans only.
+        Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -1348,8 +1380,8 @@ class FixturesResource(SyncResource):
         Betting streaks of a fixture: the markets one bookmaker prices beside its team streaks (GET
         /v2/fixtures/{id}/streaks) — one list beside the recent-form streaks, one beside the
         head-to-head streaks, the first of each featured. Both empty where none are listed (mostly
-        football of the bigger leagues has them). Since 2026-11-18. 18+ · Gamble responsibly.
-        Business and Enterprise plans only.
+        football of the bigger leagues has them). 18+ · Gamble responsibly. Business and Enterprise
+        plans only.
 
         Args:
             id: Our numeric id.
@@ -1663,21 +1695,20 @@ class AsyncFixturesResource(AsyncResource):
         """
         Fixtures kicking off on one UTC day — one league, one category (a country, region or tour:
         every league of it in one call), one country of a sport, a sport ten leagues per page, or
-        (without sport, league or category; since 2026-11-24) every sport: the sports in a fixed
-        order, each sport’s leagues as its day lists them, ten leagues a page across sports, walked
-        with cursor (thousands of fixtures on a busy day; /v2/fixtures/summary has the same in
-        brief). A fixture appears once in a whole day walk, over every page of its cursor, under its
-        own league (the one /v2/fixtures/{id} gives): a list the source still keeps it in after
-        moving it to another league leaves it out (since 2026-12-16; once per answer since
-        2026-11-29); a single league’s or category’s day keeps it unless its own league’s row is in
-        the same answer.
+        (without sport, league or category) every sport: the sports in a fixed order, each sport’s
+        leagues as its day lists them, ten leagues a page across sports, walked with cursor
+        (thousands of fixtures on a busy day; /v2/fixtures/summary has the same in brief). A fixture
+        appears once in a whole day walk, over every page of its cursor, under its own league (the
+        one /v2/fixtures/{id} gives): a list the source still keeps it in after moving it to another
+        league leaves it out; a single league’s or category’s day keeps it unless its own league’s
+        row is in the same answer.
 
         Args:
             date: UTC day, YYYY-MM-DD.
             sport: Sport slug.
-            league: A league id (one page: page must be 0).
+            league: A league id: all of that league’s fixtures that day in one answer.
             category: A category id from /v2/categories or /v2/fixtures/counts: every league of that
-            country / region / tour on the day, by start time (one page: page must be 0).
+            country / region / tour on the day, by start time, in one answer.
             country: With sport: a two-letter Country.code (EN, ES, US, …; case-insensitive) — the
             day of that country’s categories in the sport (one page).
             page: With sport alone: page 0–99, so by page number the first 100 pages of the day; a
@@ -1816,14 +1847,14 @@ class AsyncFixturesResource(AsyncResource):
         The same days as /v2/fixtures, the same parameters and cursor paging, each fixture in brief
         (FixtureSummary: id, sport, league, sides, start, state, score), 50 leagues a page instead
         of 10 (a page holds a few hundred rows, up to about 1,500) — a whole day of every sport in a
-        few dozen requests. Since 2026-11-24.
+        few dozen requests.
 
         Args:
             date: UTC day, YYYY-MM-DD.
             sport: Sport slug.
-            league: A league id (one page: page must be 0).
+            league: A league id: all of that league’s fixtures that day in one answer.
             category: A category id from /v2/categories or /v2/fixtures/counts: every league of that
-            country / region / tour on the day, by start time (one page: page must be 0).
+            country / region / tour on the day, by start time, in one answer.
             country: With sport: a two-letter Country.code (EN, ES, US, …; case-insensitive) — the
             day of that country’s categories in the sport (one page).
             page: With sport alone: page 0–99, so by page number the first 100 pages of the day; a
@@ -1954,7 +1985,7 @@ class AsyncFixturesResource(AsyncResource):
     ) -> FixturesTrendingResponse:
         """
         The fixtures trending in one country now — every sport, today and the next days, in the
-        source’s order (its ranking for that country). Lists differ by country. Since 2026-11-24.
+        source’s order (its ranking for that country). Lists differ by country.
 
         Args:
             country: A two-letter Country.code (US, GB, ES, …; case-insensitive).
@@ -2011,8 +2042,8 @@ class AsyncFixturesResource(AsyncResource):
         at any time — oldest change first, each with its `updatedAt`. Poll it with the newest
         updatedAt you hold to keep stored results right without the WebSocket. A re-read with
         nothing changed lists nothing. A fixture the source deleted is not in `data` but in
-        `meta.removed` (its id and removedAt, at its place in the walk; since 2026-12-14): drop it.
-        Changes of the last 2 seconds wait for the next poll. Since 2026-12-10.
+        `meta.removed` (its id and removedAt, at its place in the walk): drop it. Changes of the
+        last 2 seconds wait for the next poll.
 
         Args:
             since: Only fixtures changed after this instant (ISO 8601, exclusive), at most 7 days
@@ -2263,9 +2294,8 @@ class AsyncFixturesResource(AsyncResource):
 
     async def win_probability_source(self, id: int) -> FixturesWinProbabilitySourceResponse:
         """
-        The same as /v2/fixtures/{id}/win-probability (this path served the source’s NFL curve until
-        2026-11-21 and answers again). Prefer /win-probability. Pro, Business and Enterprise plans
-        only.
+        The same as /v2/fixtures/{id}/win-probability. Prefer /win-probability. Pro, Business and
+        Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -2305,10 +2335,11 @@ class AsyncFixturesResource(AsyncResource):
     ) -> FixturesStandingsResponse:
         """
         The table the fixture belongs to, from the competition it is played in as the source’s match
-        page shows it (an NBA Cup group game: the regular season’s tables; since 2026-12-05), else
-        its league season: the group named like its group or stage, else the group holding both
-        teams, else the source’s default table (meta.matchedBy says which: only, stage, teams, team,
-        primary). Same rows as /v2/leagues/{id}/standings. Since 2026-12-01.
+        page shows it (an NBA Cup group game: the regular season’s tables), else its league season:
+        the group named like its group or stage, else the group holding both teams, else the
+        source’s default table (meta.matchedBy says which: only, stage, teams, team, primary). A
+        home or away table that counts no match while the league season’s own does is replaced by
+        that one. Same rows as /v2/leagues/{id}/standings.
 
         Args:
             id: Our numeric id.
@@ -2459,7 +2490,7 @@ class AsyncFixturesResource(AsyncResource):
         Betting odds of a fixture: every market one bookmaker prices — result, double chance,
         totals, handicaps, … — with opening and current prices (decimal and fractional), suspension
         and, after the match, the winning choices. Empty when it prices none. Live prices: the
-        odds:{id} WebSocket channel. Since 2026-11-04. Business and Enterprise plans only.
+        odds:{id} WebSocket channel. Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -2476,7 +2507,7 @@ class AsyncFixturesResource(AsyncResource):
         Winning odds of a fixture: each side’s win price (one bookmaker’s), the chance it implies
         and how often sides at that price actually won — the data source’s own figures. A side is
         null where the source has none; both null for most fixtures outside the bigger leagues.
-        Since 2026-11-06. Business and Enterprise plans only.
+        Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -2493,8 +2524,8 @@ class AsyncFixturesResource(AsyncResource):
         Betting streaks of a fixture: the markets one bookmaker prices beside its team streaks (GET
         /v2/fixtures/{id}/streaks) — one list beside the recent-form streaks, one beside the
         head-to-head streaks, the first of each featured. Both empty where none are listed (mostly
-        football of the bigger leagues has them). Since 2026-11-18. 18+ · Gamble responsibly.
-        Business and Enterprise plans only.
+        football of the bigger leagues has them). 18+ · Gamble responsibly. Business and Enterprise
+        plans only.
 
         Args:
             id: Our numeric id.
@@ -2803,8 +2834,8 @@ class OddsResource(SyncResource):
     ) -> OddsListResponse:
         """
         The main market (three-way result, else the winner) of every fixture of a sport the
-        bookmaker prices that starts on the day (UTC, or the local day with tz). Since 2026-11-04.
-        Business and Enterprise plans only.
+        bookmaker prices that starts on the day (UTC, or the local day with tz). Business and
+        Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -2861,8 +2892,8 @@ class AsyncOddsResource(AsyncResource):
     ) -> OddsListResponse:
         """
         The main market (three-way result, else the winner) of every fixture of a sport the
-        bookmaker prices that starts on the day (UTC, or the local day with tz). Since 2026-11-04.
-        Business and Enterprise plans only.
+        bookmaker prices that starts on the day (UTC, or the local day with tz). Business and
+        Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -2890,8 +2921,8 @@ class TrackingResource(SyncResource):
         basketball (post-match events, shot locations), ice hockey (the match timeline) — with its
         coordinate frame, whether the match is over and its post-match data read, and the counts.
         404 no_data for a fixture the source does not track or has recorded nothing of yet.
-        startedAt is the fixture’s start. Live: the tracking:{id} WebSocket channel. History from
-        2026-11-07; since 2026-11-12. Enterprise plan only.
+        startedAt is the fixture’s start. Live: the tracking:{id} WebSocket channel. History starts
+        on 7 November 2026. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -2904,9 +2935,9 @@ class TrackingResource(SyncResource):
 
     def ball(self, id: int, *, since: str | None = None, limit: int | None = None) -> TrackingBallResponse:
         """
-        The live ball track (football, tennis; basketball: the scout’s ball spots, since
-        2026-12-11), oldest first: a page of frames after `since`; the next page: since = meta.next.
-        Empty for a fixture without one. Since 2026-11-12. Enterprise plan only.
+        The live ball track (football, tennis; basketball: the scout’s ball spots), oldest first: a
+        page of frames after `since`; the next page: since = meta.next. Empty for a fixture without
+        one. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -2929,8 +2960,7 @@ class TrackingResource(SyncResource):
         Ice hockey: the scout’s last puck spots as sets (up to 4 spots each, newest first, with the
         side), oldest set first: a page of sets after `since`; the next page: since = meta.next. A
         set every second or two of play on the matches whose scout spots the puck; the spots carry
-        no time of their own — not a track. Empty for a fixture without them. Since 2026-12-11.
-        Enterprise plan only.
+        no time of their own — not a track. Empty for a fixture without them. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -2954,7 +2984,7 @@ class TrackingResource(SyncResource):
         rally end, with both players’ positions — oldest first, on the table’s frame with home at x
         = 0 in every game: a page of events after `since`; the next page: since = meta.next. About
         one a second in play on the matches whose tracker draws the rally. Empty for a fixture
-        without them. Since 2026-12-12. Enterprise plan only.
+        without them. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -2977,13 +3007,13 @@ class TrackingResource(SyncResource):
     ) -> TrackingEventsResponse:
         """
         Tracked events with positions (football, tennis, basketball) in play order, 1000 a page,
-        optionally one type and after an instant. Empty for a fixture without them. Since
-        2026-11-12. Enterprise plan only.
+        optionally one type and after an instant. Empty for a fixture without them. Enterprise plan
+        only.
 
         Args:
             id: Our numeric id.
             type: Only this event type (camelCase, e.g. pass, attemptAtGoal, point, threePointer).
-            since: Only events after this instant (ISO-8601, any offset; exclusive).
+            since: Only events whose `at` is after this instant (ISO-8601, any offset; exclusive).
             page: Page 0–999 of the filtered list. API default: ``0``.
 
         ``GET /v2/fixtures/{id}/tracking/events`` (``tracking.events``)
@@ -3020,11 +3050,11 @@ class TrackingResource(SyncResource):
 
     def timeline(self, id: int, *, types: str | None = None) -> TrackingTimelineResponse:
         """
-        The match timeline (basketball, ice hockey, darts; football and tennis since 2026-11-23,
-        recorded live only): shots with their location, saves, penalties, goals, set pieces and
-        periods, oldest first; withdrawn events left out. Football’s state events (matchSituation,
-        possession; about 20 a minute in play) only when named in `types` (since 2026-12-20). Empty
-        for a fixture without one. Since 2026-11-12. Enterprise plan only.
+        The match timeline (basketball, ice hockey, darts; football, tennis: recorded live only):
+        shots with their location, saves, penalties, goals, set pieces and periods, oldest first;
+        withdrawn events left out. Football’s state events (matchSituation, possession; about 20 a
+        minute in play) only when named in `types`. Empty for a fixture without one. Enterprise plan
+        only.
 
         Args:
             id: Our numeric id.
@@ -3051,8 +3081,8 @@ class AsyncTrackingResource(AsyncResource):
         basketball (post-match events, shot locations), ice hockey (the match timeline) — with its
         coordinate frame, whether the match is over and its post-match data read, and the counts.
         404 no_data for a fixture the source does not track or has recorded nothing of yet.
-        startedAt is the fixture’s start. Live: the tracking:{id} WebSocket channel. History from
-        2026-11-07; since 2026-11-12. Enterprise plan only.
+        startedAt is the fixture’s start. Live: the tracking:{id} WebSocket channel. History starts
+        on 7 November 2026. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -3068,9 +3098,9 @@ class AsyncTrackingResource(AsyncResource):
         self, id: int, *, since: str | None = None, limit: int | None = None
     ) -> TrackingBallResponse:
         """
-        The live ball track (football, tennis; basketball: the scout’s ball spots, since
-        2026-12-11), oldest first: a page of frames after `since`; the next page: since = meta.next.
-        Empty for a fixture without one. Since 2026-11-12. Enterprise plan only.
+        The live ball track (football, tennis; basketball: the scout’s ball spots), oldest first: a
+        page of frames after `since`; the next page: since = meta.next. Empty for a fixture without
+        one. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -3095,8 +3125,7 @@ class AsyncTrackingResource(AsyncResource):
         Ice hockey: the scout’s last puck spots as sets (up to 4 spots each, newest first, with the
         side), oldest set first: a page of sets after `since`; the next page: since = meta.next. A
         set every second or two of play on the matches whose scout spots the puck; the spots carry
-        no time of their own — not a track. Empty for a fixture without them. Since 2026-12-11.
-        Enterprise plan only.
+        no time of their own — not a track. Empty for a fixture without them. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -3122,7 +3151,7 @@ class AsyncTrackingResource(AsyncResource):
         rally end, with both players’ positions — oldest first, on the table’s frame with home at x
         = 0 in every game: a page of events after `since`; the next page: since = meta.next. About
         one a second in play on the matches whose tracker draws the rally. Empty for a fixture
-        without them. Since 2026-12-12. Enterprise plan only.
+        without them. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -3145,13 +3174,13 @@ class AsyncTrackingResource(AsyncResource):
     ) -> TrackingEventsResponse:
         """
         Tracked events with positions (football, tennis, basketball) in play order, 1000 a page,
-        optionally one type and after an instant. Empty for a fixture without them. Since
-        2026-11-12. Enterprise plan only.
+        optionally one type and after an instant. Empty for a fixture without them. Enterprise plan
+        only.
 
         Args:
             id: Our numeric id.
             type: Only this event type (camelCase, e.g. pass, attemptAtGoal, point, threePointer).
-            since: Only events after this instant (ISO-8601, any offset; exclusive).
+            since: Only events whose `at` is after this instant (ISO-8601, any offset; exclusive).
             page: Page 0–999 of the filtered list. API default: ``0``.
 
         ``GET /v2/fixtures/{id}/tracking/events`` (``tracking.events``)
@@ -3188,11 +3217,11 @@ class AsyncTrackingResource(AsyncResource):
 
     async def timeline(self, id: int, *, types: str | None = None) -> TrackingTimelineResponse:
         """
-        The match timeline (basketball, ice hockey, darts; football and tennis since 2026-11-23,
-        recorded live only): shots with their location, saves, penalties, goals, set pieces and
-        periods, oldest first; withdrawn events left out. Football’s state events (matchSituation,
-        possession; about 20 a minute in play) only when named in `types` (since 2026-12-20). Empty
-        for a fixture without one. Since 2026-11-12. Enterprise plan only.
+        The match timeline (basketball, ice hockey, darts; football, tennis: recorded live only):
+        shots with their location, saves, penalties, goals, set pieces and periods, oldest first;
+        withdrawn events left out. Football’s state events (matchSituation, possession; about 20 a
+        minute in play) only when named in `types`. Empty for a fixture without one. Enterprise plan
+        only.
 
         Args:
             id: Our numeric id.
@@ -3289,8 +3318,7 @@ class TeamsResource(SyncResource):
         The team’s depth chart as the source keeps it: ice hockey forward lines (left wing, centre,
         right wing 1–4), defence pairs, the goalies (1 = the starter) and the two power-play units;
         baseball’s rotation, bullpen, closer and fielding positions; basketball’s five positions
-        (point guard … center, 1 = the starter). An empty list for teams it keeps none for. Since
-        2026-11-23 (basketball positions since 2026-12-03).
+        (point guard … center, 1 = the starter). An empty list for teams it keeps none for.
 
         Args:
             id: Our numeric id.
@@ -3360,8 +3388,7 @@ class TeamsResource(SyncResource):
     ) -> TeamsStatisticRanksResponse:
         """
         Where the team’s season statistics rank among its league’s teams: per statistic the value,
-        its rank on the total and per game (NBA, NFL, … where the source ranks them). Since
-        2026-11-20.
+        its rank on the total and per game (NBA, NFL, … where the source ranks them).
 
         Args:
             id: Our numeric id.
@@ -3614,8 +3641,7 @@ class TeamsResource(SyncResource):
             league: A league id the team plays in (/v2/teams/{id}/leagues).
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them; a season without leaderboards → an empty list.
+            category: One leaderboard only (a `category` value, e.g. goals).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -3844,8 +3870,7 @@ class AsyncTeamsResource(AsyncResource):
         The team’s depth chart as the source keeps it: ice hockey forward lines (left wing, centre,
         right wing 1–4), defence pairs, the goalies (1 = the starter) and the two power-play units;
         baseball’s rotation, bullpen, closer and fielding positions; basketball’s five positions
-        (point guard … center, 1 = the starter). An empty list for teams it keeps none for. Since
-        2026-11-23 (basketball positions since 2026-12-03).
+        (point guard … center, 1 = the starter). An empty list for teams it keeps none for.
 
         Args:
             id: Our numeric id.
@@ -3916,8 +3941,7 @@ class AsyncTeamsResource(AsyncResource):
     ) -> TeamsStatisticRanksResponse:
         """
         Where the team’s season statistics rank among its league’s teams: per statistic the value,
-        its rank on the total and per game (NBA, NFL, … where the source ranks them). Since
-        2026-11-20.
+        its rank on the total and per game (NBA, NFL, … where the source ranks them).
 
         Args:
             id: Our numeric id.
@@ -4175,8 +4199,7 @@ class AsyncTeamsResource(AsyncResource):
             league: A league id the team plays in (/v2/teams/{id}/leagues).
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them; a season without leaderboards → an empty list.
+            category: One leaderboard only (a `category` value, e.g. goals).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -4375,7 +4398,7 @@ class PlayersResource(SyncResource):
         Every pitch a baseball player saw at bat (role batter) or threw (role pitcher) in one league
         season: type, speed, where it crossed the plate, its result and the count, and where a ball
         in play went — a season pitch plot and spray chart. One game’s pitches by at-bat:
-        /v2/fixtures/{id}/at-bats/{atBatId}/pitches. Since 2026-12-11.
+        /v2/fixtures/{id}/at-bats/{atBatId}/pitches.
 
         Args:
             id: Our numeric id.
@@ -4732,7 +4755,7 @@ class AsyncPlayersResource(AsyncResource):
         Every pitch a baseball player saw at bat (role batter) or threw (role pitcher) in one league
         season: type, speed, where it crossed the plate, its result and the count, and where a ball
         in play went — a season pitch plot and spray chart. One game’s pitches by at-bat:
-        /v2/fixtures/{id}/at-bats/{atBatId}/pitches. Since 2026-12-11.
+        /v2/fixtures/{id}/at-bats/{atBatId}/pitches.
 
         Args:
             id: Our numeric id.
@@ -5208,7 +5231,8 @@ class LeaguesResource(SyncResource):
             slug: Round slug from /rounds (with round).
             prefix: Round prefix from /rounds (with round and slug).
             type: recent | upcoming: a page of the season’s fixtures instead of a round.
-            page: With type: page 0–99. API default: ``0``.
+            page: With type: page 0–5999, past the end of the longest season; a page after the
+            season’s last one is an empty list. API default: ``0``.
 
         ``GET /v2/leagues/{id}/fixtures`` (``leagues.fixtures``)
         """
@@ -5280,8 +5304,7 @@ class LeaguesResource(SyncResource):
             id: Our numeric id.
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them; a season without leaderboards → an empty list.
+            category: One leaderboard only (a `category` value, e.g. goals).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -5379,8 +5402,7 @@ class LeaguesResource(SyncResource):
         """
         A league season’s draft at a glance (NBA, NFL, …): the draft its rookies came from — year,
         rounds, state, days — and whether the league holds a draft lottery. Each round is one GET
-        /v2/leagues/{id}/draft?year={year}&round={n}, so the rounds list the whole draft. Since
-        2026-12-03.
+        /v2/leagues/{id}/draft?year={year}&round={n}, so the rounds list the whole draft.
 
         Args:
             id: Our numeric id.
@@ -5428,8 +5450,8 @@ class LeaguesResource(SyncResource):
         Outright betting odds of a league season: the markets one bookmaker prices on the season as
         a whole — who wins the league or competition (Premier League, Champions League, …) — one
         choice per team, with opening and current prices. Empty when it prices none (most leagues, a
-        finished season). Business and up. 18+ · Gamble responsibly. Since 2026-11-23. Business and
-        Enterprise plans only.
+        finished season). Business and up. 18+ · Gamble responsibly. Business and Enterprise plans
+        only.
 
         Args:
             id: Our numeric id.
@@ -5644,8 +5666,7 @@ class LeaguesResource(SyncResource):
             id: Our numeric id.
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them; a season without leaderboards → an empty list.
+            category: One leaderboard only (a `category` value, e.g. goals).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -6375,7 +6396,8 @@ class AsyncLeaguesResource(AsyncResource):
             slug: Round slug from /rounds (with round).
             prefix: Round prefix from /rounds (with round and slug).
             type: recent | upcoming: a page of the season’s fixtures instead of a round.
-            page: With type: page 0–99. API default: ``0``.
+            page: With type: page 0–5999, past the end of the longest season; a page after the
+            season’s last one is an empty list. API default: ``0``.
 
         ``GET /v2/leagues/{id}/fixtures`` (``leagues.fixtures``)
         """
@@ -6447,8 +6469,7 @@ class AsyncLeaguesResource(AsyncResource):
             id: Our numeric id.
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them; a season without leaderboards → an empty list.
+            category: One leaderboard only (a `category` value, e.g. goals).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -6546,8 +6567,7 @@ class AsyncLeaguesResource(AsyncResource):
         """
         A league season’s draft at a glance (NBA, NFL, …): the draft its rookies came from — year,
         rounds, state, days — and whether the league holds a draft lottery. Each round is one GET
-        /v2/leagues/{id}/draft?year={year}&round={n}, so the rounds list the whole draft. Since
-        2026-12-03.
+        /v2/leagues/{id}/draft?year={year}&round={n}, so the rounds list the whole draft.
 
         Args:
             id: Our numeric id.
@@ -6597,8 +6617,8 @@ class AsyncLeaguesResource(AsyncResource):
         Outright betting odds of a league season: the markets one bookmaker prices on the season as
         a whole — who wins the league or competition (Premier League, Champions League, …) — one
         choice per team, with opening and current prices. Empty when it prices none (most leagues, a
-        finished season). Business and up. 18+ · Gamble responsibly. Since 2026-11-23. Business and
-        Enterprise plans only.
+        finished season). Business and up. 18+ · Gamble responsibly. Business and Enterprise plans
+        only.
 
         Args:
             id: Our numeric id.
@@ -6819,8 +6839,7 @@ class AsyncLeaguesResource(AsyncResource):
             id: Our numeric id.
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value of this season, e.g. goals); unknown
-            → 400 listing them; a season without leaderboards → an empty list.
+            category: One leaderboard only (a `category` value, e.g. goals).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -7799,7 +7818,7 @@ class CategoriesResource(SyncResource):
         each with its edition (season), first and last day, surface and the winner’s ranking points
         — next year’s editions as soon as the source schedules them, before the league’s season list
         has them. Tennis categories only (ATP, WTA, Challenger, ITF … from
-        /v2/categories?sport=tennis); another category → 404 not_found. Since 2026-12-03.
+        /v2/categories?sport=tennis); another category → 404 not_found.
 
         Args:
             category: A tennis category id from /v2/categories?sport=tennis.
@@ -7867,7 +7886,7 @@ class AsyncCategoriesResource(AsyncResource):
         each with its edition (season), first and last day, surface and the winner’s ranking points
         — next year’s editions as soon as the source schedules them, before the league’s season list
         has them. Tennis categories only (ATP, WTA, Challenger, ITF … from
-        /v2/categories?sport=tennis); another category → 404 not_found. Since 2026-12-03.
+        /v2/categories?sport=tennis); another category → 404 not_found.
 
         Args:
             category: A tennis category id from /v2/categories?sport=tennis.
@@ -8254,7 +8273,7 @@ class AgenciesResource(SyncResource):
         """
         A player agency (football): contacts, players represented, their total market value, awards,
         its featured and in-form players, the contracts ending soonest and the latest moves. Agency
-        ids come from /v2/search?type=agency. Since 2026-11-23.
+        ids come from /v2/search?type=agency.
 
         Args:
             id: Our numeric id.
@@ -8266,7 +8285,6 @@ class AgenciesResource(SyncResource):
     def players(self, id: int) -> AgenciesPlayersResponse:
         """
         The players an agency represents, with their teams and market values, most valuable first.
-        Since 2026-11-23.
 
         Args:
             id: Our numeric id.
@@ -8281,8 +8299,8 @@ class AgenciesResource(SyncResource):
     def transfers(self, id: int) -> AgenciesTransfersResponse:
         """
         The newest moves of an agency’s players, newest first, each with the list’s tag (fee, free
-        transfer, loan, end of loan, free agent, undisclosed) and transfer window. Since 2026-11-23.
-        Moves before the plan’s history are left out (meta.historyFrom).
+        transfer, loan, end of loan, free agent, undisclosed) and transfer window. Moves before the
+        plan’s history are left out (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -8297,7 +8315,7 @@ class AgenciesResource(SyncResource):
     def contracts(self, id: int) -> AgenciesContractsResponse:
         """
         Every player an agency represents with his contract: its kind (dated, loan, free agent) and
-        the day it ends, soonest first, the undated last. Since 2026-11-24.
+        the day it ends, soonest first, the undated last.
 
         Args:
             id: Our numeric id.
@@ -8314,7 +8332,7 @@ class AgenciesResource(SyncResource):
     ) -> AgenciesSeasonStatsResponse:
         """
         An agency’s players this season with their appearances and average rating, for their clubs
-        (scope=club) or their national teams (scope=national), best rating first. Since 2026-11-24.
+        (scope=club) or their national teams (scope=national), best rating first.
 
         Args:
             id: Our numeric id.
@@ -8337,7 +8355,7 @@ class AsyncAgenciesResource(AsyncResource):
         """
         A player agency (football): contacts, players represented, their total market value, awards,
         its featured and in-form players, the contracts ending soonest and the latest moves. Agency
-        ids come from /v2/search?type=agency. Since 2026-11-23.
+        ids come from /v2/search?type=agency.
 
         Args:
             id: Our numeric id.
@@ -8351,7 +8369,6 @@ class AsyncAgenciesResource(AsyncResource):
     async def players(self, id: int) -> AgenciesPlayersResponse:
         """
         The players an agency represents, with their teams and market values, most valuable first.
-        Since 2026-11-23.
 
         Args:
             id: Our numeric id.
@@ -8366,8 +8383,8 @@ class AsyncAgenciesResource(AsyncResource):
     async def transfers(self, id: int) -> AgenciesTransfersResponse:
         """
         The newest moves of an agency’s players, newest first, each with the list’s tag (fee, free
-        transfer, loan, end of loan, free agent, undisclosed) and transfer window. Since 2026-11-23.
-        Moves before the plan’s history are left out (meta.historyFrom).
+        transfer, loan, end of loan, free agent, undisclosed) and transfer window. Moves before the
+        plan’s history are left out (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -8382,7 +8399,7 @@ class AsyncAgenciesResource(AsyncResource):
     async def contracts(self, id: int) -> AgenciesContractsResponse:
         """
         Every player an agency represents with his contract: its kind (dated, loan, free agent) and
-        the day it ends, soonest first, the undated last. Since 2026-11-24.
+        the day it ends, soonest first, the undated last.
 
         Args:
             id: Our numeric id.
@@ -8399,7 +8416,7 @@ class AsyncAgenciesResource(AsyncResource):
     ) -> AgenciesSeasonStatsResponse:
         """
         An agency’s players this season with their appearances and average rating, for their clubs
-        (scope=club) or their national teams (scope=national), best rating first. Since 2026-11-24.
+        (scope=club) or their national teams (scope=national), best rating first.
 
         Args:
             id: Our numeric id.
@@ -8553,7 +8570,7 @@ class SearchResource(SyncResource):
         Args:
             q: Query (2–100 characters after trimming, no control characters).
             type: Only hits of this type, 20 a page.
-            page: Page 0–50 (the mixed list pages too since 2026-11-23). API default: ``0``.
+            page: Page 0–50 (the mixed list pages too). API default: ``0``.
 
         ``GET /v2/search`` (``search.query``)
         """
@@ -8604,7 +8621,7 @@ class AsyncSearchResource(AsyncResource):
         Args:
             q: Query (2–100 characters after trimming, no control characters).
             type: Only hits of this type, 20 a page.
-            page: Page 0–50 (the mixed list pages too since 2026-11-23). API default: ``0``.
+            page: Page 0–50 (the mixed list pages too). API default: ``0``.
 
         ``GET /v2/search`` (``search.query``)
         """
@@ -8707,9 +8724,8 @@ class RacesResource(SyncResource):
         classification), or one session’s with session=, or one qualifying part’s (Q1, Q2 — a part
         id from RaceSession.parts). A knock-out qualifying the source keeps only per part (MotoGP)
         is ranked from its parts: the last part first (Q2: 1–12), then each earlier part’s riders
-        who went out, in its order (since 2026-11-28; before, an empty list). While a session runs,
-        its table is its running part’s live classification (positions, laps, times, gaps; since
-        2026-11-27).
+        who went out, in its order. While a session runs, its table is its running part’s live
+        classification (positions, laps, times, gaps).
 
         Args:
             id: Our numeric id.
@@ -8746,8 +8762,8 @@ class RacesResource(SyncResource):
         Betting odds of a race weekend (motorsport): every outright market one bookmaker prices —
         race winner, winning constructor, podium, points finish, pole, fastest lap, fastest in each
         practice … — with opening and current prices. Empty when it prices none (most series, a race
-        too far ahead or finished). Business and up. 18+ · Gamble responsibly. Since 2026-11-20.
-        Business and Enterprise plans only.
+        too far ahead or finished). Business and up. 18+ · Gamble responsibly. Business and
+        Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -8832,9 +8848,8 @@ class AsyncRacesResource(AsyncResource):
         classification), or one session’s with session=, or one qualifying part’s (Q1, Q2 — a part
         id from RaceSession.parts). A knock-out qualifying the source keeps only per part (MotoGP)
         is ranked from its parts: the last part first (Q2: 1–12), then each earlier part’s riders
-        who went out, in its order (since 2026-11-28; before, an empty list). While a session runs,
-        its table is its running part’s live classification (positions, laps, times, gaps; since
-        2026-11-27).
+        who went out, in its order. While a session runs, its table is its running part’s live
+        classification (positions, laps, times, gaps).
 
         Args:
             id: Our numeric id.
@@ -8875,8 +8890,8 @@ class AsyncRacesResource(AsyncResource):
         Betting odds of a race weekend (motorsport): every outright market one bookmaker prices —
         race winner, winning constructor, podium, points finish, pole, fastest lap, fastest in each
         practice … — with opening and current prices. Empty when it prices none (most series, a race
-        too far ahead or finished). Business and up. 18+ · Gamble responsibly. Since 2026-11-20.
-        Business and Enterprise plans only.
+        too far ahead or finished). Business and up. 18+ · Gamble responsibly. Business and
+        Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -8997,7 +9012,7 @@ class SeriesResource(SyncResource):
         and the constructors’ (`championConstructor`) championship, one bookmaker’s opening and
         current prices. team= keeps one driver’s or constructor’s own choice (a driver / team page).
         Empty when it prices none (most series, cycling, a finished season). Business and up. 18+ ·
-        Gamble responsibly. Since 2026-12-15. Business and Enterprise plans only.
+        Gamble responsibly. Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -9132,7 +9147,7 @@ class AsyncSeriesResource(AsyncResource):
         and the constructors’ (`championConstructor`) championship, one bookmaker’s opening and
         current prices. team= keeps one driver’s or constructor’s own choice (a driver / team page).
         Empty when it prices none (most series, cycling, a finished season). Business and up. 18+ ·
-        Gamble responsibly. Since 2026-12-15. Business and Enterprise plans only.
+        Gamble responsibly. Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -9268,7 +9283,7 @@ class PremiumResource(SyncResource):
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
             basketball, tennis).
-            region: A region as shown (e.g. England).
+            region: A region as shown.
             cursor: The previous page’s meta.nextCursor.
             limit: Rows per page, 1–200. API default: ``50``.
 
@@ -9328,8 +9343,8 @@ class PremiumResource(SyncResource):
             to: Start time to (ISO 8601).
             updated_since: Only events changed since (ISO 8601); a fixture link change (`fixtureId`,
             `sidesSwapped`) counts.
-            q: A name search (since 2026-12-21; e.g. arsenal): events whose home team, away team,
-            event name or competition name contains it, ignoring case and accents.
+            q: A name search (e.g. arsenal): events whose home team, away team, event name or
+            competition name contains it, ignoring case and accents.
             cursor: The previous page’s meta.nextCursor.
             limit: Rows per page, 1–200. API default: ``50``.
 
@@ -9529,9 +9544,9 @@ class PremiumResource(SyncResource):
         self, *, date: str, sport: str | None = None, cursor: str | None = None, limit: int | None = None
     ) -> PremiumResultsResponse:
         """
-        The results of the premium odds events that ended on one UTC day, by cursor. Premium Odds is
-        in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
-        otherwise.
+        The results of the premium odds events that ended on one UTC day, by cursor. Not available
+        yet: the list is empty today. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             date: A UTC day, YYYY-MM-DD.
@@ -9702,8 +9717,9 @@ class PremiumResource(SyncResource):
         limit: int | None = None,
     ) -> PremiumRaceResultsResponse:
         """
-        The race results of one UTC day, by cursor. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        The race results of one UTC day, by cursor. Not available yet: the list is empty today.
+        Premium Odds is in beta and currently enabled on Business and Enterprise; 403
+        `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.
@@ -9775,7 +9791,7 @@ class AsyncPremiumResource(AsyncResource):
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
             basketball, tennis).
-            region: A region as shown (e.g. England).
+            region: A region as shown.
             cursor: The previous page’s meta.nextCursor.
             limit: Rows per page, 1–200. API default: ``50``.
 
@@ -9835,8 +9851,8 @@ class AsyncPremiumResource(AsyncResource):
             to: Start time to (ISO 8601).
             updated_since: Only events changed since (ISO 8601); a fixture link change (`fixtureId`,
             `sidesSwapped`) counts.
-            q: A name search (since 2026-12-21; e.g. arsenal): events whose home team, away team,
-            event name or competition name contains it, ignoring case and accents.
+            q: A name search (e.g. arsenal): events whose home team, away team, event name or
+            competition name contains it, ignoring case and accents.
             cursor: The previous page’s meta.nextCursor.
             limit: Rows per page, 1–200. API default: ``50``.
 
@@ -10036,9 +10052,9 @@ class AsyncPremiumResource(AsyncResource):
         self, *, date: str, sport: str | None = None, cursor: str | None = None, limit: int | None = None
     ) -> PremiumResultsResponse:
         """
-        The results of the premium odds events that ended on one UTC day, by cursor. Premium Odds is
-        in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
-        otherwise.
+        The results of the premium odds events that ended on one UTC day, by cursor. Not available
+        yet: the list is empty today. Premium Odds is in beta and currently enabled on Business and
+        Enterprise; 403 `entitlement_required` otherwise.
 
         Args:
             date: A UTC day, YYYY-MM-DD.
@@ -10209,8 +10225,9 @@ class AsyncPremiumResource(AsyncResource):
         limit: int | None = None,
     ) -> PremiumRaceResultsResponse:
         """
-        The race results of one UTC day, by cursor. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        The race results of one UTC day, by cursor. Not available yet: the list is empty today.
+        Premium Odds is in beta and currently enabled on Business and Enterprise; 403
+        `entitlement_required` otherwise.
 
         Args:
             sport: The racing sport.

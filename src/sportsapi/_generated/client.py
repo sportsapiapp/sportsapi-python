@@ -12,6 +12,7 @@ from .resources import (
     AsyncCategoriesResource,
     AsyncExportsResource,
     AsyncFixturesResource,
+    AsyncKeyResource,
     AsyncLeaguesResource,
     AsyncLivescoresResource,
     AsyncManagersResource,
@@ -31,6 +32,7 @@ from .resources import (
     CategoriesResource,
     ExportsResource,
     FixturesResource,
+    KeyResource,
     LeaguesResource,
     LivescoresResource,
     ManagersResource,
@@ -56,6 +58,7 @@ class SportsAPI(SyncAPIClient):
     """The SportsAPI client. Every API tag is an attribute; see the base class for the options."""
 
     sports: SportsResource
+    key: KeyResource
     livescores: LivescoresResource
     fixtures: FixturesResource
     odds: OddsResource
@@ -79,6 +82,7 @@ class SportsAPI(SyncAPIClient):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.sports = SportsResource(self)
+        self.key = KeyResource(self)
         self.livescores = LivescoresResource(self)
         self.fixtures = FixturesResource(self)
         self.odds = OddsResource(self)
@@ -106,6 +110,7 @@ class AsyncSportsAPI(AsyncAPIClient):
     """
 
     sports: AsyncSportsResource
+    key: AsyncKeyResource
     livescores: AsyncLivescoresResource
     fixtures: AsyncFixturesResource
     odds: AsyncOddsResource
@@ -129,6 +134,7 @@ class AsyncSportsAPI(AsyncAPIClient):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.sports = AsyncSportsResource(self)
+        self.key = AsyncKeyResource(self)
         self.livescores = AsyncLivescoresResource(self)
         self.fixtures = AsyncFixturesResource(self)
         self.odds = AsyncOddsResource(self)

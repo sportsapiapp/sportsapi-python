@@ -6,11 +6,23 @@ import pytest
 
 from sportsapi import AsyncSportsAPI, SportsAPI
 
+from . import network
+
+network.install()
+
 BASE = "https://api.test"
 
 
 def _no_jitter(a: float, b: float) -> float:
     return 1.0
+
+
+@pytest.fixture(autouse=True)
+def _stays_on_this_machine() -> Iterator[None]:
+    yield
+    tries = list(network.tries)
+    network.tries.clear()
+    assert tries == [], "refused: tests stay on this machine (tests/network.py)"
 
 
 @pytest.fixture

@@ -280,6 +280,13 @@ __all__ = [
     "InningState",
     "InningsBalls",
     "InningsChange",
+    "KeyGetMeta",
+    "KeyGetResponse",
+    "KeyInfo",
+    "KeyQuota",
+    "KeyTrial",
+    "KeyType",
+    "KeyWebSocket",
     "KeyedIncident",
     "LeagueChampion",
     "LeagueDetail",
@@ -581,6 +588,7 @@ __all__ = [
     "PremiumSportsResponse",
     "PremiumTypeCounterparts",
     "PrimaryPosition",
+    "QuotaPeriod",
     "Race",
     "RaceCalendarDay",
     "RaceCareer",
@@ -625,6 +633,7 @@ __all__ = [
     "RallyOp",
     "RallyPlayer",
     "RallyPoint",
+    "RallyPointType",
     "RankedBestPlayer",
     "Ranking",
     "RankingEntry",
@@ -1232,6 +1241,7 @@ TennisPointDescription: TypeAlias = Literal["ace", "doubleFault", "other"]
 TennisPointType: TypeAlias = Literal[
     "won", "none", "breakPoint", "setPoint", "matchPoint", "miniBreak", "other"
 ]
+RallyPointType: TypeAlias = Literal["attack", "block", "ace", "attackError", "serveError", "error", "other"]
 BallOutcome: TypeAlias = Literal[
     "dot", "runs", "four", "six", "wicket", "wide", "noBall", "legBye", "bye", "other"
 ]
@@ -1648,6 +1658,8 @@ Weekday: TypeAlias = Literal["monday", "tuesday", "wednesday", "thursday", "frid
 PlayerOfTheMatchStatus: TypeAlias = Literal["open", "closed"]
 PlayerYearEntryType: TypeAlias = Literal["match", "bench", "missing", "injury", "transfer"]
 PlayerMissingReason: TypeAlias = Literal["injury", "suspension", "other"]
+KeyType: TypeAlias = Literal["secret", "mcp", "widget"]
+QuotaPeriod: TypeAlias = Literal["trial", "day", "month"]
 FielderRole: TypeAlias = Literal["putout", "assist", "error", "other"]
 BattedBallTrajectory: TypeAlias = Literal[
     "groundBall", "lineDrive", "flyBall", "popup", "buntGrounder", "buntPopup", "other"
@@ -1831,8 +1843,8 @@ class LeagueRef(TypedDict):
     #: America", "World"), a tour ("ATP", "WTA") or a game (esports: "Counter Strike").
     category: str | None
     #: The league’s country, when its category is one; else the competition’s own home country where the
-    #: source gives one (since 2026-11-25: MMA organisations under “World” — UFC and PFL United States, ONE
-    #: Singapore); null for other regions, tour…
+    #: source gives one (MMA organisations under “World” — UFC and PFL United States, ONE Singapore); null
+    #: for other regions, tours and games.
     country: Country | None
     #: Logo on our CDN; null when the league has no image.
     image: str | None
@@ -1963,8 +1975,8 @@ class CricketInnings(TypedDict):
     #: allotted), as the source sets it.
     targetRunRate: float | None
     #: The chasing innings: the target — the other side’s runs minus this side’s earlier innings, plus one
-    #: (super overs left out; a super over’s chase: the other side’s runs in the same super over, plus one,
-    #: since 2026-12-02).
+    #: (super overs left out; a super over’s chase: the other side’s runs in the same super over, plus
+    #: one).
     target: int | None
     #: The chasing innings of a limited-overs match: runs still needed per over left, from target, runs and
     #: the balls left; the overs allotted are the first side’s balls when it ended fewer than nine down
@@ -2015,7 +2027,7 @@ class ScoreSide(TypedDict):
 class ScoutScoreSide(TypedDict):
     """One side of a ScoutScore."""
 
-    #: As ScoreSide.current: sets won (tennis), points (American football, since 2026-12-16).
+    #: As ScoreSide.current: sets won (tennis), points (American football).
     current: int | None
     #: The score in the period in play (`ScoutScore.period`), as ScoreSide.periods holds it for that key:
     #: games in the current set (tennis).
@@ -2026,7 +2038,7 @@ class ScoutScoreSide(TypedDict):
 
 class ScoutScore(TypedDict):
     """
-    Business and Enterprise: the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Each change is served by whichever arrives first, the scout feed or the canonical score; once the canonical score reaches it, the two agree. A corrected change (the scout takes it back, or the canonical score has not reached it within 30 seconds) is sent again at the canonical value. Values are copied from the scout rows, never computed; a part a row does not carry is the last value a complete row of the same game gave, or null. Games and point can be null for a moment after a game ends, until the scout feed gives the new game’s, and the games are null throughout a match tie-break (a deciding set played as one tie-break to 10); at a set end the new set (period) can lag a moment. The sets, the server and at stay. Since 2026-12-16; tennis. American football (since 2026-12-16): each side’s current only, the score of the play by play’s newest scoring row the moment it arrives — the canonical score takes the same row about 25 seconds later, once it has stood; a scoring play the source takes back (overturned on video review, or withdrawn) is corrected to the canonical value, rarely (4 of 867 live scoring rows measured), as is a value the canonical score has not reached within 35 seconds; a review merely opened corrects nothing.
+    Business and Enterprise: the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Each change is served by whichever arrives first, the scout feed or the canonical score; once the canonical score reaches it, the two agree. A corrected change (the scout takes it back, or the canonical score has not reached it within 30 seconds) is sent again at the canonical value. Values are copied from the scout rows, never computed; a part a row does not carry is the last value a complete row of the same game gave, or null. Games and point can be null for a moment after a game ends, until the scout feed gives the new game’s, and the games are null throughout a match tie-break (a deciding set played as one tie-break to 10); at a set end the new set (period) can lag a moment. The sets, the server and at stay: tennis. American football: each side’s current only, the score of the play by play’s newest scoring row the moment it arrives — the canonical score takes the same row about 25 seconds later, once it has stood; a scoring play the source takes back (overturned on video review, or withdrawn) is corrected to the canonical value, rarely (4 of 867 live scoring rows measured), as is a value the canonical score has not reached within 35 seconds; a review merely opened corrects nothing.
     """
 
     home: ScoutScoreSide
@@ -2041,9 +2053,7 @@ class ScoutScore(TypedDict):
 
 
 class ScoutScoreEntry(TypedDict):
-    """
-    One in-play fixture’s scout score (the scoutSnapshot frames of scoutScores / scoutScore:{id}). Since 2026-12-16.
-    """
+    """One in-play fixture’s scout score (the scoutSnapshot frames of scoutScores / scoutScore:{id})."""
 
     #: Our fixture id.
     id: int
@@ -2054,7 +2064,7 @@ class ScoutScoreEntry(TypedDict):
 
 class Clock(TypedDict):
     """
-    The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true, from the later of playedAt and runningUpdatedAt (a restart carries no new reading). Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null; in play, a match the source sends no clock for, in any sport, has a clock with only its fixed fields (periodCount, period lengths) when the source gives the match’s defaults (table tennis, since 2026-12-15): on GET /v2/fixtures/{id} and its WebSocket deltas; lists may keep it null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled; since 2026-11-29); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s, 2026-11-29): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt).
+    The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true, from the later of playedAt and runningUpdatedAt (a restart carries no new reading). Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null; in play, a match the source sends no clock for, in any sport, has a clock with only its fixed fields (periodCount, period lengths) when the source gives the match’s defaults (table tennis): on GET /v2/fixtures/{id} and its WebSocket deltas; lists may keep it null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt).
     """
 
     #: When the current period’s clock started.
@@ -2101,7 +2111,7 @@ class Durations(TypedDict):
 
 
 class FightState(TypedDict):
-    """MMA / boxing in a round: where the fight is now, as the source tracks it (since 2026-12-14)."""
+    """MMA / boxing in a round: where the fight is now, as the source tracks it."""
 
     #: Where the fight is: apart (distance), in a standing grapple, grappling on the ground, on the ground,
     #: or paused.
@@ -2228,7 +2238,7 @@ class ActiveTimeout(TypedDict):
 
 class Timeouts(TypedDict):
     """
-    Basketball and American football (since 2026-11-23): timeouts left per side, and the timeout being taken now, as the source tracks them.
+    Basketball and American football: timeouts left per side, and the timeout being taken now, as the source tracks them.
     """
 
     #: Timeouts the home side has left.
@@ -2243,7 +2253,7 @@ class Timeouts(TypedDict):
 
 class DownAndDistance(TypedDict):
     """
-    American football: down, distance and field position in play, as the source tracks them (since 2026-11-09). The live feed sends a change after each play; a field it does not name keeps its value.
+    American football: down, distance and field position in play, as the source tracks them. The live feed sends a change after each play; a field it does not name keeps its value.
     """
 
     #: The down (1–4); null on a kickoff or a try after a touchdown.
@@ -2263,7 +2273,7 @@ class DownAndDistance(TypedDict):
 
 
 class VarCheck(TypedDict):
-    """Football: a video (VAR) review in progress (since 2026-11-09)."""
+    """Football: a video (VAR) review in progress."""
 
     #: The side whose incident is under review (a goal, a penalty, a card), when the source says; null when
     #: it names none.
@@ -2271,9 +2281,7 @@ class VarCheck(TypedDict):
 
 
 class BasketballBonus(TypedDict):
-    """
-    Basketball: which sides are in the bonus (the penalty situation), as the source reports it (since 2026-11-09).
-    """
+    """Basketball: which sides are in the bonus (the penalty situation), as the source reports it."""
 
     #: The home side is in the bonus: the away side’s next team foul gives it free throws.
     home: bool
@@ -2332,7 +2340,7 @@ class Fixture(TypedDict):
     endTime: str | None
     #: When the result last changed: the score (homeScore / awayScore `current` and `periods`), status
     #: (type or code), winner or result note — a goal, a new period, a game, leg or point won inside a set
-    #: (the set sports’ period scores, since 2026-…
+    #: (the set sports’ period scores), a Counter-…
     updatedAt: str | None
     #: When the source schedules the match to end — a cricket match’s close of play on its last scheduled
     #: day (a T20 about four hours after the start, a Test five days) — as the source states it: it may
@@ -2397,7 +2405,7 @@ class Fixture(TypedDict):
     venue: Venue | None
     #: Match clock; null when the source has none for the fixture and once it is over.
     clock: Clock | None
-    #: Deprecated (2026-10-23): the same value as `serving`.
+    #: Deprecated: the same value as `serving`.
     firstToServe: Side | None
     #: Tennis / darts / other serve sports: the side serving (throwing) now, as the source updates it every
     #: game / leg.
@@ -2415,8 +2423,7 @@ class Fixture(TypedDict):
     #: The away side’s ranking, like homeRanking.
     awayRanking: int | None
     #: MMA, fixture lists: the home fighter’s place in the division ranking NOW (0 = the champion), as of
-    #: the newest list answer that named the fighter — since 2026-12-11 also on a list read before that
-    #: answer, such as a past day’s, which kept th…
+    #: the newest list answer that named the fighter — also on a past day’s list.
     homeCurrentRanking: int | None
     #: MMA: the away fighter’s current division rank, like homeCurrentRanking.
     awayCurrentRanking: int | None
@@ -2444,8 +2451,8 @@ class Fixture(TypedDict):
     awayManager: ManagerRef | None
     #: Tennis: the court surface.
     surface: Surface | None
-    #: Tennis: singles, doubles or team (a tie between nations, since 2026-11-24), on every fixture
-    #: endpoint, list and WebSocket snapshot; null when the source says neither.
+    #: Tennis: singles, doubles or team (a tie between nations), on every fixture endpoint, list and
+    #: WebSocket snapshot; null when the source says neither.
     discipline: MatchDiscipline | None
     #: Cricket: the toss, once made.
     toss: CricketToss | None
@@ -2481,7 +2488,7 @@ class Fixture(TypedDict):
     matchFormat: MatchFormat | None
     #: Baseball: the game state in play (inning, half, balls, strikes, outs, runners on base).
     inningState: InningState | None
-    #: Basketball and American football (since 2026-11-23): timeouts left per side.
+    #: Basketball and American football: timeouts left per side.
     timeouts: Timeouts | None
     #: American football: down, distance and field position in play.
     downAndDistance: DownAndDistance | None
@@ -2490,7 +2497,7 @@ class Fixture(TypedDict):
     #: Basketball: which sides are in the bonus.
     bonus: BasketballBonus | None
     #: True when the source covers the fixture with the final result only: no live score, clock or events
-    #: while it is played (since 2026-11-09).
+    #: while it is played.
     finalResultOnly: bool
     #: True when the result was awarded (a forfeit, a disciplinary or federation decision), not played out:
     #: the score is the awarded one (usually 3–0, or the score at an abandonment the result was then kept
@@ -2500,7 +2507,7 @@ class Fixture(TypedDict):
     #: official data feed — the source’s page marks such a match “Edited by …” and its result as not
     #: official (amateur and regional leagues, some nati…
     unofficial: bool | None
-    #: Set / round sports: how long each completed period lasted (since 2026-11-04).
+    #: Set / round sports: how long each completed period lasted.
     durations: Durations | None
     #: True when the source shows this competition with the away side first (“Away @ Home”: the North
     #: American leagues — NFL, NBA, NCAA, NHL, AHL — and some baseball leagues); false when it shows home
@@ -2583,8 +2590,8 @@ class FixturePatch(TypedDict):
     winner: NotRequired[Winner | None]
     homeScore: NotRequired[ScoreSidePatch]
     awayScore: NotRequired[ScoreSidePatch]
-    #: Sent whole (every Clock field) whenever it changes, since 2026-11-14 — a deep merge gives the same
-    #: result, and a client that held no clock gets a complete one.
+    #: Sent whole (every Clock field) whenever it changes: a deep merge gives the same result, and a client
+    #: that held no clock gets a complete one.
     clock: NotRequired[FixturePatchClock | None]
     #: Deprecated: the same value as `serving`.
     firstToServe: NotRequired[Side | None]
@@ -2592,7 +2599,8 @@ class FixturePatch(TypedDict):
     serving: NotRequired[Side | None]
     #: Darts: the side that threw first in the match, once the source sets it.
     servedFirst: NotRequired[Side | None]
-    #: Cricket: new match note.
+    #: Cricket: new match note; the result line (“… beat … by 4 wickets”) comes a few seconds after the
+    #: finish.
     note: NotRequired[str | None]
     #: Cricket: the side now batting (null = none).
     battingSide: NotRequired[Side | None]
@@ -2641,6 +2649,51 @@ class FixturePatch(TypedDict):
     currentBatterId: NotRequired[int | None]
     #: Cricket: the bowler the source now names as current, like currentBatterId.
     currentBowlerId: NotRequired[int | None]
+    #: When the match ended (see Fixture.endTime), sent when our read of the finished fixture has it:
+    #: usually a few seconds after the finish.
+    endTime: NotRequired[str | None]
+    #: Cricket: the scheduled end moved.
+    scheduledEndTime: NotRequired[str | None]
+    #: The season the source files the fixture under, sent whole when it names or moves it.
+    season: NotRequired[Season | None]
+    #: The round, sent whole when it changed.
+    round: NotRequired[Round | None]
+    #: The part of the season the fixture is filed under (see Fixture.stage), when it changed.
+    stage: NotRequired[str | None]
+    #: The knockout round by its number of ties, when it changed.
+    tiesInRound: NotRequired[int | None]
+    #: Cricket: the player of the match, sent whole once named.
+    playerOfTheMatch: NotRequired[PlayerRef | None]
+    #: The venue, sent whole when it changed.
+    venue: NotRequired[Venue | None]
+    #: The home side’s ranking listed with the fixture, when it changed.
+    homeRanking: NotRequired[int | None]
+    #: The away side’s ranking listed with the fixture, when it changed.
+    awayRanking: NotRequired[int | None]
+    #: The referee, sent whole when named or changed (the counts of the referee’s matches and cards
+    #: included).
+    referee: NotRequired[Referee | None]
+    #: The home side’s manager, sent whole when it changed.
+    homeManager: NotRequired[ManagerRef | None]
+    #: The away side’s manager, sent whole when it changed.
+    awayManager: NotRequired[ManagerRef | None]
+    #: Tennis: the court surface, sent whole when it changed.
+    surface: NotRequired[Surface | None]
+    #: Cricket: the toss, sent whole once made.
+    toss: NotRequired[CricketToss | None]
+    #: Cricket: the on-field umpires, the whole list when it changed.
+    umpires: NotRequired[list[str] | None]
+    #: Cricket: the TV (third) umpire, when named or changed.
+    tvUmpire: NotRequired[str | None]
+    #: Second leg: the side that went through, once the source or the score says it.
+    aggregateWinner: NotRequired[Side | None]
+    #: Spectators, once the source reports them (often after the finish).
+    attendance: NotRequired[int | None]
+    #: Basketball: which sides are in the bonus, sent whole when a read of the game in play finds it
+    #: changed; null = no longer in play.
+    bonus: NotRequired[BasketballBonus | None]
+    #: The result was awarded, not played out (see Fixture.awarded), or no longer is.
+    awarded: NotRequired[bool | None]
 
 
 class LiveWireTeam(TypedDict):
@@ -2654,7 +2707,7 @@ class LiveWireTeam(TypedDict):
 
 class LiveWireEvent(TypedDict):
     """
-    One moment of the `livescores` channel kept for 7 days: a score, a red card, a kick-off, a new period, a break or the full time, with the score and status right after it and the sides’ names — what a live ticker shows before its WebSocket has sent anything. A moment appears once: one identical to the fixture’s previous moment is not recorded (a red card always is; since 2026-11-29).
+    One moment of the `livescores` channel kept for 7 days: a score, a red card, a kick-off, a new period, a break or the full time, with the score and status right after it and the sides’ names — what a live ticker shows before its WebSocket has sent anything. A moment appears once: one identical to the fixture’s previous moment is not recorded (a red card always is).
     """
 
     #: Our fixture id: /v2/fixtures/{id}.
@@ -2685,7 +2738,7 @@ class LiveWireEvent(TypedDict):
 
 class RemovedFixture(TypedDict):
     """
-    A fixture the source deleted (/v2/fixtures/changed `meta.removed`, since 2026-12-14): drop it from what you hold. Should the source bring it back, it is listed as a fixture again at its next change.
+    A fixture the source deleted (/v2/fixtures/changed `meta.removed`): drop it from what you hold. Should the source bring it back, it is listed as a fixture again at its next change.
     """
 
     #: Our fixture id; /v2/fixtures/{id} and every endpoint below it answer 404 “the source removed this
@@ -2712,8 +2765,8 @@ class LineupPlayer(TypedDict):
     #: Team captain.
     captain: bool
     #: Basketball: true for the players on the court now (five a side in play), false for the others, as of
-    #: the source’s last lineup read — a lineup is refreshed about every 20 seconds while the game is in
-    #: play, so it can lag a substitution by th…
+    #: the source’s last lineup read — a lineup is read again every 10 seconds while the game is in play
+    #: and someone follows it, so it can lag a …
     inPlay: bool | None
     #: Height, as on the player’s profile (GET /v2/players/{id}); null when the source lists none.
     heightCm: int | None
@@ -3014,7 +3067,7 @@ class BestPlayer(TypedDict):
     #: Basketball: the player’s line, in the lineup-statistics vocabulary (points, rebounds, assists,
     #: steals, blocks, rating).
     statistics: dict[str, float] | None
-    #: Baseball: pitcher or batter (since 2026-11-04); null in other sports.
+    #: Baseball: pitcher or batter; null in other sports.
     role: BestPlayerRole | None
 
 
@@ -3030,7 +3083,7 @@ class RankedBestPlayer(TypedDict):
     #: Basketball: the player’s line, in the lineup-statistics vocabulary (points, rebounds, assists,
     #: steals, blocks, rating).
     statistics: dict[str, float] | None
-    #: Baseball: pitcher or batter (since 2026-11-04); null in other sports.
+    #: Baseball: pitcher or batter; null in other sports.
     role: BestPlayerRole | None
     #: The side the player plays for; null when the source’s entry names neither team.
     side: Side | None
@@ -3254,7 +3307,7 @@ class Heatmap(TypedDict):
 
 
 class TeamHeatmap(TypedDict):
-    """Where one side was active during a fixture (football, covered leagues). Since 2026-11-20."""
+    """Where one side was active during a fixture (football, covered leagues)."""
 
     #: The outfield players’ samples, in the frame of a player heatmap (the side attacking left to right);
     #: render them as a density.
@@ -3335,6 +3388,11 @@ class RallyPoint(TypedDict):
     homeScore: int | None
     #: Away points in the set after the rally.
     awayScore: int | None
+    #: How the rally was decided.
+    type: RallyPointType | None
+    #: Who decided the rally: for `attack`, `block` and `ace` the scorer; for `attackError`, `serveError`
+    #: and `error` the player of the losing side who made the error.
+    player: PlayerRef | None
 
 
 class PointSet(TypedDict):
@@ -3443,8 +3501,7 @@ class AtBat(TypedDict):
     One baseball plate appearance. Its outcome is the last pitch’s (`/at-bats/{atBatId}/pitches`); the at-bat list itself carries none.
     """
 
-    #: Our at-bat id — pass it to /v2/fixtures/{id}/at-bats/{atBatId}/pitches (since 2026-11-04; null on
-    #: lists stored before).
+    #: Our at-bat id — pass it to /v2/fixtures/{id}/at-bats/{atBatId}/pitches (null on some older lists).
     id: int | None
     #: The inning (10, 11, … = extra innings).
     inning: int
@@ -3567,8 +3624,13 @@ class WeatherObservation(TypedDict):
     forecast: bool
     #: The weather, grouped.
     condition: WeatherCondition
-    #: The source’s own words ("Overcast").
+    #: The weather in words ("Overcast", "Light rain showers").
     description: str | None
+    #: The source’s own code or text, unchanged ("lightrainshowers_day", "clearsky_night", "Overcast"): the
+    #: field to map icons from.
+    code: str | None
+    #: True by day, false after dark (night, or polar twilight): a clear sky is sunny only when true.
+    daylight: bool | None
     #: Air temperature in °C.
     temperatureC: float | None
     #: Dew point in °C.
@@ -3582,7 +3644,7 @@ class WeatherObservation(TypedDict):
     #: Where the wind comes from, as a compass point ("SE", "SSE").
     windDirection: str | None
     #: Precipitation (rain, snow as water) in millimetres, as the weather provider reports it for the hour
-    #: (0 = none); null when it reports none, and on weather stored before 2026-12-12 not read since.
+    #: (0 = none); null when it reports none, and on some older weather.
     precipitationMm: float | None
 
 
@@ -3599,7 +3661,7 @@ class MatchManagers(TypedDict):
 
 class Weather(TypedDict):
     """
-    Baseball, football and American football: the weather at the venue (the source reports it for these sports only — football since 2026-11-23, American football since 2026-12-15, and not for every match; other sports answer an empty list). Metric units — the source’s figures are converted from °F and mph (14.44 °C = 58 °F, 8.05 km/h = 5 mph). A roofed stadium reports the outside weather too.
+    Baseball, football and American football: the weather at the venue (the source reports it for these sports only, and not for every match; other sports answer an empty list). Metric units — the source’s figures are converted from °F and mph (14.44 °C = 58 °F, 8.05 km/h = 5 mph). A roofed stadium reports the outside weather too.
     """
 
     #: Observations and forecasts, as the source lists them (observation first); empty when it has none,
@@ -3672,7 +3734,7 @@ class EsportsGamePlayer(TypedDict):
 
 
 class DragonsByType(TypedDict):
-    """League of Legends: elemental dragons slain per element (since 2026-11-09)."""
+    """League of Legends: elemental dragons slain per element."""
 
     #: Chemtech dragons.
     chemtech: int
@@ -3817,9 +3879,9 @@ class EsportsGame(TypedDict):
     winner: Side | None
     home: EsportsGameSide
     away: EsportsGameSide
-    #: The side the home team started the game on: Counter-Strike ct / t (since 2026-11-04), Dota 2 radiant
-    #: / dire (since 2026-12-10); null when the source does not say, and in League of Legends, whose blue /
-    #: red side the source codes but we have…
+    #: The side the home team started the game on: Counter-Strike ct / t, Dota 2 radiant / dire; null when
+    #: the source does not say, and in League of Legends, whose blue / red side the source codes but we
+    #: have not confirmed.
     homeStartingSide: EsportsStartingSide | None
 
 
@@ -4011,7 +4073,7 @@ class Person(TypedDict):
     #: it does not say.
     underage: bool | None
     #: Since when the competitor has been in their current league (MMA: their promotion, e.g. UFC since
-    #: 2019-10-26); null when the source does not say.
+    #: October 2019); null when the source does not say.
     currentLeagueSince: str | None
 
 
@@ -4062,7 +4124,7 @@ class MotorsportDriverRef(TypedDict):
     #: when the source names none.
     country: Country | None
     #: The driver’s race number as the constructor’s list gives it (e.g. 93); null when the source gives
-    #: none, and on teams stored before 2026-12-12 until their next refresh.
+    #: none, and on some older teams.
     racingNumber: int | None
 
 
@@ -4080,7 +4142,7 @@ class MotorsportInfo(TypedDict):
     #: The power unit, e.g. "Red Bull Ford DM01".
     engine: str | None
     #: A constructor’s drivers as the source lists them (each a driver’s TeamRef: /v2/teams/{id}, with his
-    #: race number since 2026-12-12); [] for a driver, or when the source lists none.
+    #: race number); [] for a driver, or when the source lists none.
     drivers: list[MotorsportDriverRef]
 
 
@@ -4195,8 +4257,8 @@ class Player(TypedDict):
     #: Cricket and baseball: the hand the player bats with (`switch`: a baseball switch hitter, both); null
     #: elsewhere and when the source does not say.
     battingHand: Literal["left", "right", "switch"] | None
-    #: Baseball: the hand the player throws with (`ambidextrous`: with either hand, since 2026-12-16); null
-    #: elsewhere and when the source does not say.
+    #: Baseball: the hand the player throws with (`ambidextrous`: with either hand); null elsewhere and
+    #: when the source does not say.
     throwingHand: Literal["left", "right", "ambidextrous"] | None
     #: Weight in kilograms, where the source has it (baseball, American football, …); null otherwise.
     weightKg: float | None
@@ -4270,8 +4332,8 @@ class SquadPlayer(TypedDict):
     #: Cricket and baseball: the hand the player bats with (`switch`: a baseball switch hitter, both); null
     #: elsewhere and when the source does not say.
     battingHand: Literal["left", "right", "switch"] | None
-    #: Baseball: the hand the player throws with (`ambidextrous`: with either hand, since 2026-12-16); null
-    #: elsewhere and when the source does not say.
+    #: Baseball: the hand the player throws with (`ambidextrous`: with either hand); null elsewhere and
+    #: when the source does not say.
     throwingHand: Literal["left", "right", "ambidextrous"] | None
     #: Weight in kilograms, where the source has it (baseball, American football, …); null otherwise.
     weightKg: float | None
@@ -4307,8 +4369,7 @@ class SquadPlayer(TypedDict):
     #: source’s PG / SG / SF / PF / C), where `position` is only the broad guard / forward / center line;
     #: null in other sports and where the sour…
     primaryPosition: PrimaryPosition | None
-    #: The team the player came from, where the source lists the move (NFL rosters, 2026-11-23: 36 of the
-    #: 49ers’ 86); null otherwise.
+    #: The team the player came from, where the source lists the move (NFL rosters); null otherwise.
     previousTeam: TeamRef | None
     #: The day the player joined this team, where the source lists it (signings, trades, call-ups); null
     #: otherwise.
@@ -4353,8 +4414,7 @@ class FixtureSummary(TypedDict):
     #: The away side, like home.
     away: FixtureSummaryAway | None
     #: While the home side is not decided (home null): the source’s label for the slot ("C1", "W45
-    #: (Euro)"), as on Fixture.homePlaceholder; null once a team is set, and on fixtures stored before
-    #: 2026-12-11 not read since.
+    #: (Euro)"), as on Fixture.homePlaceholder; null once a team is set, and on some older fixtures.
     homePlaceholder: str | None
     #: The away side’s slot label, like homePlaceholder.
     awayPlaceholder: str | None
@@ -4369,7 +4429,7 @@ class FixtureSummary(TypedDict):
 
 
 class MoneyChange(TypedDict):
-    """A change in an amount of money. Since 2026-11-25."""
+    """A change in an amount of money."""
 
     #: The change in `currency` units: positive for a rise, negative for a fall.
     amount: float
@@ -4388,13 +4448,13 @@ class AgencyPlayer(TypedDict):
     #: Estimated market value; null when the source has none.
     marketValue: Money | None
     #: How much his market value changed lately: positive for a rise, negative for a fall; null when it did
-    #: not change or the source gives none, and on lists stored before 2026-12-22 until read again.
+    #: not change or the source gives none, and on some older lists.
     marketValueChange: MoneyChange | None
 
 
 class AgencyPlayerHighlight(TypedDict):
     """
-    The one thing the source highlights on an agency’s featured player: his contract end, an injury, or a team-of-the-week place. Since 2026-12-15.
+    The one thing the source highlights on an agency’s featured player: his contract end, an injury, or a team-of-the-week place.
     """
 
     #: What is highlighted; the other fields are filled for their kind only.
@@ -4434,12 +4494,12 @@ class AgencyFeaturedPlayer(TypedDict):
     #: Average rating.
     rating: float | None
     #: What the source highlights on him ("Contract until Jun 2027", an injury, "Team of the Week · Ligue
-    #: 1"); null when it highlights nothing, and on profiles stored before 2026-12-15 until read again.
+    #: 1"); null when it highlights nothing, and on some older profiles.
     highlight: AgencyPlayerHighlight | None
 
 
 class AgencySeasonPlayer(TypedDict):
-    """One of an agency’s players this season, for his club or his national team. Since 2026-11-24."""
+    """One of an agency’s players this season, for his club or his national team."""
 
     player: PlayerRef
     #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
@@ -4454,7 +4514,7 @@ class AgencySeasonPlayer(TypedDict):
 
 
 class AgencyContract(TypedDict):
-    """One of an agency’s players and his contract. Since 2026-11-24."""
+    """One of an agency’s players and his contract."""
 
     player: PlayerRef
     #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
@@ -4468,7 +4528,7 @@ class AgencyContract(TypedDict):
 
 
 class AgencyValueChange(TypedDict):
-    """One of an agency’s players whose market value changed lately. Since 2026-11-25."""
+    """One of an agency’s players whose market value changed lately."""
 
     player: PlayerRef
     #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
@@ -4519,7 +4579,7 @@ class AgencyDetail(TypedDict):
 
 
 class TransferFeed(TypedDict):
-    """A page of the latest football transfers (GET /v2/transfers). Since 2026-11-09."""
+    """A page of the latest football transfers (GET /v2/transfers)."""
 
     #: One page of moves (50 at most), in the order asked.
     transfers: list[Transfer]
@@ -4542,8 +4602,7 @@ class StandingsRow(TypedDict):
     draws: int | None
     #: Losses (all, overtime and shoot-out losses included): wins + draws + losses = played.
     losses: int | None
-    #: Ice hockey: wins after regulation — overtime + shoot-out — in every table (since 2026-12-04; until
-    #: then overtime only where the source counts shoot-outs apart: the KHL, the NHL’s league table).
+    #: Ice hockey: wins after regulation — overtime + shoot-out — in every table.
     overtimeWins: int | None
     #: Ice hockey: losses after regulation — overtime + shoot-out (the NHL’s OTL, a point each) — in every
     #: table: league, conference, division and computed home / away, the KHL’s too.
@@ -4553,16 +4612,15 @@ class StandingsRow(TypedDict):
     #: shoot-out wins give them (the NHL’s 201…
     regulationWins: int | None
     #: Ice hockey: losses in regulation time, where the source’s table lists them (the NHL’s L column;
-    #: `overtimeLosses` holds the OTL) or gives them as its losses (the NHL’s 2013/14–2020/21 tables, since
-    #: 2026-11-23).
+    #: `overtimeLosses` holds the OTL) or gives them as its losses (the NHL’s 2013/14–2020/21 tables).
     regulationLosses: int | None
     #: Ice hockey: wins in a shoot-out, where the source’s table lists them apart (the KHL, the NHL’s
     #: league table) or beside its overtime-only and overtime + shoot-out wins (the NHL’s league table of
-    #: 2013/14–2020/21, since 2026-12-10).
+    #: 2013/14–2020/21).
     shootoutWins: int | None
     #: Ice hockey: losses in a shoot-out, where the source’s table lists them apart (the KHL, the NHL’s
     #: league table) or beside its overtime-only and overtime + shoot-out losses (the NHL’s league table of
-    #: 2013/14–2020/21, since 2026-12-10).
+    #: 2013/14–2020/21).
     shootoutLosses: int | None
     #: Scored, in the table’s `scoreUnit` (goals, points, runs, sets, …).
     scoresFor: float | None
@@ -4579,10 +4637,11 @@ class StandingsRow(TypedDict):
     #: Basketball / baseball / American football: share of games won, 0–1, as the league computes it (the
     #: NFL counts a tie as half a win).
     winPercentage: float | None
-    #: Volleyball: rally points won over the matches (the table’s `scoresFor` counts sets); null elsewhere
-    #: and where the source does not say.
+    #: Sports played in sets (volleyball, beach volleyball, badminton, tennis): rally points won over the
+    #: matches, in tennis games won (the table’s `scoresFor` counts sets); null elsewhere and where the
+    #: source does not say.
     secondaryScoresFor: float | None
-    #: Volleyball: rally points conceded; null as `secondaryScoresFor`.
+    #: Rally points conceded (tennis: games lost); null as `secondaryScoresFor`.
     secondaryScoresAgainst: float | None
     #: Aussie rules: points for ÷ points against, to 4 decimals — the ladder’s percentage (PCT) ÷ 100
     #: (1.2345 = 123.45 %), its tie-breaker after points.
@@ -4601,8 +4660,7 @@ class StandingsRow(TypedDict):
     #: Football: the team’s average player rating over the season (0–10); null elsewhere.
     averageRating: float | None
     #: Football: the team’s expected goals (xG) over the matches this table counts, to 2 decimals, where
-    #: the source’s table carries it (leagues with xG coverage); null elsewhere and on rows stored before
-    #: 2026-12-10 until the next refresh.
+    #: the source’s table carries it (leagues with xG coverage); null elsewhere and on some older rows.
     expectedGoals: float | None
     #: Football: the expected goals conceded (xGA) over the same matches; null as expectedGoals.
     expectedGoalsAgainst: float | None
@@ -4652,7 +4710,7 @@ class StandingsGroup(TypedDict):
 
 class SearchFixture(TypedDict):
     """
-    What a `fixture` search hit says about the match (since 2026-11-04). The live score, periods and the rest: /v2/fixtures/{id}.
+    What a `fixture` search hit says about the match. The live score, periods and the rest: /v2/fixtures/{id}.
     """
 
     #: Home team; null while the side is not decided yet.
@@ -4691,7 +4749,7 @@ class SearchRace(TypedDict):
 
 class SearchResult(TypedDict):
     """
-    One search hit, in the source’s relevance order. Tennis and other individual-sport competitors are `team` results; managers, referees, racing series and races since 2026-10-24; fixtures and venues, and a player’s `team`, since 2026-11-04.
+    One search hit, in the source’s relevance order. Tennis and other individual-sport competitors are `team` results; managers, referees, racing series, races, fixtures and venues have a type of their own. A `player` hit names his `team`.
     """
 
     type: SearchType
@@ -4703,30 +4761,29 @@ class SearchResult(TypedDict):
     slug: str | None
     #: Sport slug; null for venues (a venue is not tied to one sport).
     sport: str | None
-    #: A `team` hit’s gender — men’s, women’s or mixed, as on TeamDetail (since 2026-11-04) — or a `league`
-    #: hit’s, as on LeagueDetail (since 2026-11-25); null for every other type, and for an individual
-    #: competitor the source marks mixed (a side n…
+    #: A `team` hit’s gender — men’s, women’s or mixed, as on TeamDetail — or a `league` hit’s, as on
+    #: LeagueDetail; null for every other type, and for an individual competitor the source marks mixed (a
+    #: side named mixed, such as a badminton team e…
     gender: TeamGender | None
     #: Logo (team, league) or photo (player, manager, referee) on our CDN; null when the entity has no
     #: image (or it is not uploaded yet), and always for series, races, fixtures and venues.
     image: str | None
-    #: A player’s current team, as the source lists it (since 2026-11-04), or a manager’s (since
-    #: 2026-11-24); null for every other type and for someone without one (free agent, retired).
+    #: A player’s current team, as the source lists it, or a manager’s; null for every other type and for
+    #: someone without one (free agent, retired).
     team: TeamRef | None
-    #: The match facts of a `fixture` hit (since 2026-11-04); null for every other type.
+    #: The match facts of a `fixture` hit; null for every other type.
     fixture: SearchFixture | None
-    #: The venue of a `venue` hit — city, country, capacity (since 2026-11-04); null for every other type.
+    #: The venue of a `venue` hit — city, country, capacity; null for every other type.
     venue: Venue | None
-    #: The facts of a `race` hit (since 2026-11-20): its season’s year, start day and country; null for
-    #: every other type.
+    #: The facts of a `race` hit: its season’s year, start day and country; null for every other type.
     race: SearchRace | None
     #: The country of a team, player, manager, referee or agency hit, as the source lists it (a national
-    #: team’s own country; a player’s nationality; since 2026-11-23), or of a league or series hit whose
-    #: category is a country (since 2026-11-25); n…
+    #: team’s own country; a player’s nationality), or of a league or series hit whose category is a
+    #: country; null for the other types, for regions,…
     country: Country | None
     #: A `league` or `series` hit’s category, as LeagueRef.category: a country ("Kazakhstan"), a region
-    #: ("International"), a tour or a game; since 2026-12-22 also a `race` hit’s: its championship
-    #: ("MotoGP", "Moto2"), which tells apart races of th…
+    #: ("International"), a tour or a game; for a `race` hit its championship ("MotoGP", "Moto2"), which
+    #: tells apart races of the same name and weeke…
     category: str | None
     #: A `team` hit: whether it is a national team; null for the other types.
     national: bool | None
@@ -4760,8 +4817,8 @@ class LeagueDetail(TypedDict):
     #: America", "World"), a tour ("ATP", "WTA") or a game (esports: "Counter Strike").
     category: str | None
     #: The league’s country, when its category is one; else the competition’s own home country where the
-    #: source gives one (since 2026-11-25: MMA organisations under “World” — UFC and PFL United States, ONE
-    #: Singapore); null for other regions, tour…
+    #: source gives one (MMA organisations under “World” — UFC and PFL United States, ONE Singapore); null
+    #: for other regions, tours and games.
     country: Country | None
     #: Logo on our CDN; null when the league has no image.
     image: str | None
@@ -4865,8 +4922,8 @@ class RefereeProfile(TypedDict):
     dateOfBirth: str | None
     #: The day of the referee’s first league match, when the source gives it.
     firstLeagueDebut: str | None
-    #: Career figures per competition, most appearances first (as the source’s page lists them; since
-    #: 2026-11-23); [] when the source has none.
+    #: Career figures per competition, most appearances first (as the source’s page lists them); [] when
+    #: the source has none.
     competitions: list[RefereeCompetition]
 
 
@@ -4915,8 +4972,8 @@ class ManagerProfile(TypedDict):
     #: The team he manages now; null when without a job.
     team: TeamRef | None
     #: Every team he manages now, as the source lists them: his club first, then a national team he also
-    #: coaches (a club coach who leads his country too); [] when without a job; on profiles stored before
-    #: 2026-12-15, `team` alone until read again.
+    #: coaches (a club coach who leads his country too); [] when without a job; some older profiles have
+    #: `team` alone.
     teams: list[TeamRef]
     #: Career results over every job the source covers.
     career: ManagerRecord | None
@@ -5216,7 +5273,7 @@ class TopPlayerEntry(TypedDict):
     player: PlayerRef | None
     #: The player’s team in the league season; for a player who changed clubs, one of them.
     team: TeamRef | None
-    #: The ranked statistic for the player: `statistics[statistic]`.
+    #: The statistic’s value for the player: `statistics[statistic]`.
     value: float | None
     #: Appearances.
     appearances: int | None
@@ -5257,12 +5314,12 @@ class ChampionEntry(TypedDict):
     team: TeamRef | None
     #: Games the team won in the finals series: 4 for the champion and 1 for the runner-up is a 4–1 final.
     seriesWins: int | None
-    #: Deprecated, always null since 2026-12-24: the source gives no title count per season.
+    #: Deprecated, always null: the source gives no title count per season.
     titles: int | None
 
 
 class SeasonChampions(TypedDict):
-    """The champion, runner-up and finals MVP of one league season (the NBA). Since 2026-11-20."""
+    """The champion, runner-up and finals MVP of one league season (the NBA)."""
 
     #: The season’s champion; null before it is decided.
     champion: ChampionEntry | None
@@ -5335,7 +5392,7 @@ class RecentPerformance(TypedDict):
 
 
 class TopPerformancesCategory(TypedDict):
-    """The best single-match figures of a league season for one statistic (since 2026-11-09)."""
+    """The best single-match figures of a league season for one statistic."""
 
     #: The per-match player statistic ranked — the same key as in a lineup player’s `statistics` (football
     #: rating, goals, assists, kilometersCovered, topSpeed, keyPass, …; basketball points, rebounds, …; ice
@@ -5363,7 +5420,7 @@ class DraftProspect(TypedDict):
 
 
 class DraftPick(TypedDict):
-    """One draft pick (since 2026-11-09)."""
+    """One draft pick."""
 
     #: The pick number over the whole draft.
     overallPick: int
@@ -5383,7 +5440,7 @@ class DraftPick(TypedDict):
 
 
 class DraftRound(TypedDict):
-    """One round of a league’s draft (GET /v2/leagues/{id}/draft). Since 2026-11-09."""
+    """One round of a league’s draft (GET /v2/leagues/{id}/draft)."""
 
     #: The round’s picks by overall pick.
     picks: list[DraftPick]
@@ -5412,7 +5469,7 @@ class DraftEdition(TypedDict):
 
 class DraftInfo(TypedDict):
     """
-    A league season’s draft at a glance (GET /v2/leagues/{id}/draft/info) — which draft, its rounds, so the whole draft is one GET /v2/leagues/{id}/draft per round. Since 2026-12-03.
+    A league season’s draft at a glance (GET /v2/leagues/{id}/draft/info) — which draft, its rounds, so the whole draft is one GET /v2/leagues/{id}/draft per round.
     """
 
     #: True when the league orders its first picks by a lottery (NBA); false when it does not (NFL); null
@@ -5472,13 +5529,13 @@ class RaceCalendarDay(TypedDict):
 
     #: A UTC day.
     date: str
-    #: Our ids of the races on that day (GET /v2/races/{id}): those with a session that day, and (since
-    #: 2026-12-10) a race without sessions yet on every day from its startDate to its endDate.
+    #: Our ids of the races on that day (GET /v2/races/{id}): those with a session that day, and a race
+    #: without sessions yet on every day from its startDate to its endDate.
     raceIds: list[int]
 
 
 class CalendarTournament(TypedDict):
-    """One tournament of a tennis tour’s month calendar (since 2026-12-03)."""
+    """One tournament of a tennis tour’s month calendar."""
 
     #: The tournament (its /v2/leagues/{id}).
     league: LeagueRef
@@ -5510,7 +5567,7 @@ class SeriesRaceResult(TypedDict):
     #: Finishing place; null when out (see `state`).
     position: int | None
     #: Championship points scored in the race: 0 for a competitor the source lists without points in a race
-    #: that awards them (since 2026-12-07); null when the race has no points at all.
+    #: that awards them; null when the race has no points at all.
     points: float | None
     #: Behind the winner at the flag, in milliseconds; null for the winner, a lapped car or one out.
     gapMs: int | None
@@ -5535,7 +5592,7 @@ class SeriesRaceColumn(TypedDict):
 
 
 class SeriesRaceStandings(TypedDict):
-    """A championship table race by race (the source’s "detailed view"). Since 2026-11-20."""
+    """A championship table race by race (the source’s "detailed view")."""
 
     #: The season’s raced rounds, newest first.
     races: list[SeriesRaceColumn]
@@ -5559,7 +5616,7 @@ class ShotSpot(TypedDict):
 
 class SeasonShotChart(TypedDict):
     """
-    A player’s field-goal attempts of one league season by spot (basketball; ice hockey where the source has one). Since 2026-11-20.
+    A player’s field-goal attempts of one league season by spot (basketball; ice hockey where the source has one).
     """
 
     #: Every spot the player shot from in the season (field goals), with made / missed counts.
@@ -5592,7 +5649,7 @@ class TeamStatisticRank(TypedDict):
 
 
 class TeamStatisticRanks(TypedDict):
-    """Where a team’s season statistics rank among its league’s teams (NBA, NFL, …). Since 2026-11-20."""
+    """Where a team’s season statistics rank among its league’s teams (NBA, NFL, …)."""
 
     #: How many teams are ranked.
     teamCount: int | None
@@ -5642,7 +5699,7 @@ class PlayerLeagueSeasons(TypedDict):
 
 class RatingBreakdown(TypedDict):
     """
-    Football: what moved a player’s season rating, per part of his game, as the source computes it — average rating points per match above (positive) or below (negative) a neutral contribution (0.13 dribbling, −0.02 passing). Since 2026-11-11.
+    Football: what moved a player’s season rating, per part of his game, as the source computes it — average rating points per match above (positive) or below (negative) a neutral contribution (0.13 dribbling, −0.02 passing).
     """
 
     #: Shooting’s share of the season rating; null when the source leaves it out (goalkeepers).
@@ -5659,7 +5716,7 @@ class RatingBreakdown(TypedDict):
 
 class PlayerStatistics(TypedDict):
     """
-    A player’s statistics for one league, season and type. Where the source keeps none for the league and season, built from the player’s lineup statistics of its finished fixtures (meta.source "lineups", since 2026-12-15): the keys are then the lineup statistics’ keys (LineupPlayer.statistics) plus appearances and averageRating, ratingBreakdown null; meta.teamFixtures, meta.teamFixturesWithLineups and meta.partial say how many of the team’s finished fixtures they could count.
+    A player’s statistics for one league, season and type. Where the source keeps none for the league and season, built from the player’s lineup statistics of its finished fixtures (meta.source "lineups"): the keys are then the lineup statistics’ keys (LineupPlayer.statistics) plus appearances and averageRating, ratingBreakdown null; meta.teamFixtures, meta.teamFixturesWithLineups and meta.partial say how many of the team’s finished fixtures they could count.
     """
 
     #: His team in the league season.
@@ -5708,7 +5765,7 @@ class PlayerFixture(TypedDict):
     endTime: str | None
     #: When the result last changed: the score (homeScore / awayScore `current` and `periods`), status
     #: (type or code), winner or result note — a goal, a new period, a game, leg or point won inside a set
-    #: (the set sports’ period scores, since 2026-…
+    #: (the set sports’ period scores), a Counter-…
     updatedAt: str | None
     #: When the source schedules the match to end — a cricket match’s close of play on its last scheduled
     #: day (a T20 about four hours after the start, a Test five days) — as the source states it: it may
@@ -5773,7 +5830,7 @@ class PlayerFixture(TypedDict):
     venue: Venue | None
     #: Match clock; null when the source has none for the fixture and once it is over.
     clock: Clock | None
-    #: Deprecated (2026-10-23): the same value as `serving`.
+    #: Deprecated: the same value as `serving`.
     firstToServe: Side | None
     #: Tennis / darts / other serve sports: the side serving (throwing) now, as the source updates it every
     #: game / leg.
@@ -5791,8 +5848,7 @@ class PlayerFixture(TypedDict):
     #: The away side’s ranking, like homeRanking.
     awayRanking: int | None
     #: MMA, fixture lists: the home fighter’s place in the division ranking NOW (0 = the champion), as of
-    #: the newest list answer that named the fighter — since 2026-12-11 also on a list read before that
-    #: answer, such as a past day’s, which kept th…
+    #: the newest list answer that named the fighter — also on a past day’s list.
     homeCurrentRanking: int | None
     #: MMA: the away fighter’s current division rank, like homeCurrentRanking.
     awayCurrentRanking: int | None
@@ -5820,8 +5876,8 @@ class PlayerFixture(TypedDict):
     awayManager: ManagerRef | None
     #: Tennis: the court surface.
     surface: Surface | None
-    #: Tennis: singles, doubles or team (a tie between nations, since 2026-11-24), on every fixture
-    #: endpoint, list and WebSocket snapshot; null when the source says neither.
+    #: Tennis: singles, doubles or team (a tie between nations), on every fixture endpoint, list and
+    #: WebSocket snapshot; null when the source says neither.
     discipline: MatchDiscipline | None
     #: Cricket: the toss, once made.
     toss: CricketToss | None
@@ -5857,7 +5913,7 @@ class PlayerFixture(TypedDict):
     matchFormat: MatchFormat | None
     #: Baseball: the game state in play (inning, half, balls, strikes, outs, runners on base).
     inningState: InningState | None
-    #: Basketball and American football (since 2026-11-23): timeouts left per side.
+    #: Basketball and American football: timeouts left per side.
     timeouts: Timeouts | None
     #: American football: down, distance and field position in play.
     downAndDistance: DownAndDistance | None
@@ -5866,7 +5922,7 @@ class PlayerFixture(TypedDict):
     #: Basketball: which sides are in the bonus.
     bonus: BasketballBonus | None
     #: True when the source covers the fixture with the final result only: no live score, clock or events
-    #: while it is played (since 2026-11-09).
+    #: while it is played.
     finalResultOnly: bool
     #: True when the result was awarded (a forfeit, a disciplinary or federation decision), not played out:
     #: the score is the awarded one (usually 3–0, or the score at an abandonment the result was then kept
@@ -5876,7 +5932,7 @@ class PlayerFixture(TypedDict):
     #: official data feed — the source’s page marks such a match “Edited by …” and its result as not
     #: official (amateur and regional leagues, some nati…
     unofficial: bool | None
-    #: Set / round sports: how long each completed period lasted (since 2026-11-04).
+    #: Set / round sports: how long each completed period lasted.
     durations: Durations | None
     #: True when the source shows this competition with the away side first (“Away @ Home”: the North
     #: American leagues — NFL, NBA, NCAA, NHL, AHL — and some baseball leagues); false when it shows home
@@ -5920,7 +5976,7 @@ class OddsSelectionRef(TypedDict):
 
 
 class OddsChoiceRefs(TypedDict):
-    """The odds source’s own references for a betting choice, keyed by source (since 2026-12-16)."""
+    """The odds source’s own references for a betting choice, keyed by source."""
 
     #: `source1` is our current odds source.
     source1: NotRequired[OddsSelectionRef]
@@ -5934,7 +5990,7 @@ class OddsMarketRef(TypedDict):
 
 
 class OddsMarketRefs(TypedDict):
-    """The odds source’s own references for a betting market, keyed by source (since 2026-12-16)."""
+    """The odds source’s own references for a betting market, keyed by source."""
 
     #: `source1` is our current odds source.
     source1: NotRequired[OddsMarketRef]
@@ -5952,7 +6008,7 @@ class OddsEventRef(TypedDict):
 
 
 class OddsProviderRefs(TypedDict):
-    """The odds source’s own event ids for a fixture, keyed by source (since 2026-12-16)."""
+    """The odds source’s own event ids for a fixture, keyed by source."""
 
     #: `source1` is our current odds source.
     source1: NotRequired[OddsEventRef]
@@ -6002,8 +6058,8 @@ class OddsMarket(TypedDict):
     #: inning1…, map1…, game1…, round1….
     period: str | None
     #: The line of a total (over / under this figure) or of a handicap (the home side’s handicap), or the
-    #: number of the unit a market is split by (MMA "To win in round": the round, since 2026-12-13); null
-    #: for markets without one.
+    #: number of the unit a market is split by (MMA "To win in round": the round); null for markets without
+    #: one.
     line: float | None
     #: In-play prices (true once the match is under way and the bookmaker trades it live).
     live: bool
@@ -6021,7 +6077,7 @@ class OddsMarket(TypedDict):
 
 class Odds(TypedDict):
     """
-    Betting odds of a fixture: pre-match and in-play prices of one bookmaker (through our data source; the odds carry no bookmaker name), opening and current, with settlement flags after the match. Since 2026-11-04. Live: the `odds:{fixtureId}` WebSocket channel (Business and Enterprise). Odds are third-party prices for information — not advice, and not an offer to bet.
+    Betting odds of a fixture: pre-match and in-play prices of one bookmaker (through our data source; the odds carry no bookmaker name), opening and current, with settlement flags after the match. Live: the `odds:{fixtureId}` WebSocket channel (Business and Enterprise). Odds are third-party prices for information — not advice, and not an offer to bet.
     """
 
     #: Our fixture id.
@@ -6079,7 +6135,7 @@ class RaceOddsMarket(TypedDict):
 
 class RaceOdds(TypedDict):
     """
-    Betting odds of a race weekend (motorsport): outright prices of one bookmaker for the race, qualifying and practice sessions, opening and current (through our data source; the odds carry no bookmaker name). Since 2026-11-20. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    Betting odds of a race weekend (motorsport): outright prices of one bookmaker for the race, qualifying and practice sessions, opening and current (through our data source; the odds carry no bookmaker name). REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
     """
 
     #: Our race id.
@@ -6093,7 +6149,7 @@ class RaceOdds(TypedDict):
 
 class SeriesOdds(TypedDict):
     """
-    Outright betting odds of a series season (motorsport): who wins the drivers’ and the constructors’ championship, one bookmaker’s opening and current prices (through our data source; the odds carry no bookmaker name). Since 2026-12-15. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    Outright betting odds of a series season (motorsport): who wins the drivers’ and the constructors’ championship, one bookmaker’s opening and current prices (through our data source; the odds carry no bookmaker name). REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
     """
 
     #: Our series id.
@@ -6144,7 +6200,7 @@ class LeagueOddsMarket(TypedDict):
 
 class LeagueOdds(TypedDict):
     """
-    Outright betting odds of a league season (who wins the league or competition): prices of one bookmaker, opening and current (through our data source; the odds carry no bookmaker name). Since 2026-11-23. REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    Outright betting odds of a league season (who wins the league or competition): prices of one bookmaker, opening and current (through our data source; the odds carry no bookmaker name). REST only. Odds are third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
     """
 
     #: Our league id.
@@ -6184,7 +6240,7 @@ class WinningOddsSide(TypedDict):
 
 class WinningOdds(TypedDict):
     """
-    Winning odds of a fixture: for each side’s win price (one bookmaker’s, through our data source), the chance the price implies and how often sides at that price have actually won — the data source’s own figures. Two-way: there is no draw entry. Since 2026-11-06. Third-party prices and statistics for information — not advice, and not an offer to bet.
+    Winning odds of a fixture: for each side’s win price (one bookmaker’s, through our data source), the chance the price implies and how often sides at that price have actually won — the data source’s own figures. Two-way: there is no draw entry. Third-party prices and statistics for information — not advice, and not an offer to bet.
     """
 
     #: Our fixture id.
@@ -6199,7 +6255,7 @@ class WinningOdds(TypedDict):
 
 class StreakOdds(TypedDict):
     """
-    Betting streaks of a fixture: the markets one bookmaker (through our data source) prices beside the fixture’s team streaks — e.g. both teams to score or match goals 2.5 next to a side’s "Both teams scoring 7/7" or "More than 2.5 goals 9/10" — one list beside the recent-form streaks, one beside the head-to-head streaks. The streaks themselves are GET /v2/fixtures/{id}/streaks; a market is not tied to one streak. Mostly football fixtures of the bigger leagues; both lists empty elsewhere. Since 2026-11-18. Third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
+    Betting streaks of a fixture: the markets one bookmaker (through our data source) prices beside the fixture’s team streaks — e.g. both teams to score or match goals 2.5 next to a side’s "Both teams scoring 7/7" or "More than 2.5 goals 9/10" — one list beside the recent-form streaks, one beside the head-to-head streaks. The streaks themselves are GET /v2/fixtures/{id}/streaks; a market is not tied to one streak. Mostly football fixtures of the bigger leagues; both lists empty elsewhere. Third-party prices for information — not advice, and not an offer to bet. 18+ · Gamble responsibly.
     """
 
     #: Our fixture id.
@@ -6380,9 +6436,7 @@ class BallOn(TypedDict):
 
 
 class PlayByPlayDrive(TypedDict):
-    """
-    American football: one possession, from the play that began it to the one that ended it (since 2026-11-25).
-    """
+    """American football: one possession, from the play that began it to the one that ended it."""
 
     #: The drive’s place in the game, 1 for the first; entries point to it with `drive`.
     number: int
@@ -6460,26 +6514,24 @@ class PlayByPlayEntry(TypedDict):
     minute: int | None
     #: Football: minutes into added time (45+6 → 6); null otherwise.
     addedMinute: int | None
-    #: Clock sports (basketball, American football): seconds played in the period (American football gave
-    #: the seconds since the game’s start until 2026-12-06); null in football.
+    #: Clock sports (basketball, American football): seconds played in the period; null in football.
     periodSecond: int | None
     #: Clock sports (basketball): the game clock — seconds left in the period; null in football.
     periodSecondsLeft: int | None
-    #: When the action was recorded (UTC), where the source stamps it (basketball; baseball since
-    #: 2026-12-04, except lineup changes); null otherwise.
+    #: When the action was recorded (UTC), where the source stamps it (basketball; baseball, except lineup
+    #: changes); null otherwise.
     at: str | None
     #: The commentary line, in English, as the source writes it.
     text: str
     #: The player the entry is about: shooter, scorer, booked player, fouling player, rebounder, …;
-    #: suspension (ice hockey): the penalised player (since 2026-11-18 — before, the player who drew the
-    #: penalty, which is `drawnBy`).
+    #: suspension (ice hockey): the penalised player (the player who drew the penalty is `drawnBy`).
     player: PlayerRef | None
     #: The player who assisted it, when the source names one (basketball baskets).
     assist: PlayerRef | None
-    #: substitution, lineupChange (baseball, since 2026-12-04): the player coming on.
+    #: substitution, lineupChange (baseball): the player coming on.
     playerIn: PlayerRef | None
-    #: substitution, lineupChange (baseball, since 2026-12-04): the player going off; null when nobody
-    #: leaves (a baseball defensive switch).
+    #: substitution, lineupChange (baseball): the player going off; null when nobody leaves (a baseball
+    #: defensive switch).
     playerOut: PlayerRef | None
     #: foul (basketball): the player who drew the foul; suspension (ice hockey): the player who drew the
     #: penalty.
@@ -6505,11 +6557,9 @@ class PlayByPlayEntry(TypedDict):
     #: The goalkeeper the source attaches to a shot (football); the source also sets it on a few basketball
     #: shots, meaning not verified.
     goalkeeper: PlayerRef | None
-    #: scoreChange / penaltyScored / atBat (baseball, since 2026-12-04): the home score after it; null on
-    #: other entries.
+    #: scoreChange / penaltyScored / atBat (baseball): the home score after it; null on other entries.
     homeScore: float | None
-    #: scoreChange / penaltyScored / atBat (baseball, since 2026-12-04): the away score after it; null on
-    #: other entries.
+    #: scoreChange / penaltyScored / atBat (baseball): the away score after it; null on other entries.
     awayScore: float | None
     #: scoreChange: what the basket was worth (basketball) or what kind of goal (ice hockey: goal,
     #: emptyNetGoal); null in football and on other entries.
@@ -6596,8 +6646,8 @@ class CupBlock(TypedDict):
     #: filled yet).
     away: CupParticipant | None
     #: Whether the tie is decided: a participant is marked winner, the source says it is over, or it is one
-    #: match that began more than 7 days ago with a score that is not level (since 2026-12-23; the source
-    #: left some old snooker ties open: no win…
+    #: match that began more than 7 days ago with a score that is not level (the source left some old
+    #: snooker ties open: no winner is marked ther…
     finished: bool
     #: Whether one of its fixtures is being played now.
     inProgress: bool
@@ -6715,7 +6765,7 @@ class Category(TypedDict):
     """A grouping of leagues within a sport — the top level of the league directory."""
 
     #: Our category id — pass it as `category` to GET /v2/leagues, or to GET /v2/fixtures for its fixtures
-    #: of a day (since 2026-11-04).
+    #: of a day.
     id: int
     #: Category name: a country ("England"), a region ("International", "World"), a tour ("ATP") or a game
     #: (esports).
@@ -6811,7 +6861,7 @@ class RaceSessionPart(TypedDict):
 
 
 class RaceFormat(TypedDict):
-    """How a NASCAR race is run (since 2026-12-12)."""
+    """How a NASCAR race is run."""
 
     #: Stages that end with points before the final stage (NASCAR stage racing: 2 at most races, 3 at the
     #: 600-mile race; 0 for a heat race, a qualifying duel or an exhibition).
@@ -6892,11 +6942,10 @@ class RaceSession(TypedDict):
     #: sessions and series.
     stats: RaceSessionStats | None
     #: Rally (WRC): the day of the rally’s itinerary the special stage is run on, as the organiser’s
-    #: schedule names it (Thursday … Sunday, local); null for other series, and on sessions stored before
-    #: 2026-12-12 not read since.
+    #: schedule names it (Thursday … Sunday, local); null for other series, and on some older sessions.
     rallyDay: Weekday | None
     #: NASCAR races: how the race is run — its stages, a playoff race, the pole, restrictor plates, the
-    #: purse; null for other sessions and series, and on sessions stored before 2026-12-12 not read since.
+    #: purse; null for other sessions and series, and on some older sessions.
     raceFormat: RaceFormat | None
     #: The session’s parts, in run order: a knock-out qualifying’s rounds (Q1, Q2…) or a practice’s part
     #: ("Part 1", Formula 1 — its live timing is in the part’s table: /v2/races/{id}/results?session={part
@@ -6924,8 +6973,8 @@ class RaceSummary(TypedDict):
     #: Race state: notstarted until its first session, inprogress, finished once every session is over,
     #: canceled, postponed.
     status: StatusType | None
-    #: First day of the race (UTC): its first session’s (stage’s) day once we hold its sessions (since
-    #: 2026-11-25 in motorsport too: the source dates many events a day early); else the source’s date.
+    #: First day of the race (UTC): its first session’s (stage’s) day once we hold its sessions; else the
+    #: source’s date.
     startDate: str | None
     #: Last day of the race (UTC): the source’s date, never before the day of its last session; null when
     #: the source gives none.
@@ -6946,8 +6995,7 @@ class RaceSummary(TypedDict):
     #: classification), only once finished.
     winner: TeamRef | None
     #: True when the source keeps a teams’ (constructors’ / manufacturers’) classification of the race
-    #: beside the drivers’ one; null when it does not say (NASCAR), and on races stored before 2026-12-12
-    #: not read since.
+    #: beside the drivers’ one; null when it does not say (NASCAR), and on some older races.
     hasTeamResults: bool | None
 
 
@@ -6973,8 +7021,8 @@ class Race(TypedDict):
     #: Race state: notstarted until its first session, inprogress, finished once every session is over,
     #: canceled, postponed.
     status: StatusType | None
-    #: First day of the race (UTC): its first session’s (stage’s) day once we hold its sessions (since
-    #: 2026-11-25 in motorsport too: the source dates many events a day early); else the source’s date.
+    #: First day of the race (UTC): its first session’s (stage’s) day once we hold its sessions; else the
+    #: source’s date.
     startDate: str | None
     #: Last day of the race (UTC): the source’s date, never before the day of its last session; null when
     #: the source gives none.
@@ -6995,8 +7043,7 @@ class Race(TypedDict):
     #: classification), only once finished.
     winner: TeamRef | None
     #: True when the source keeps a teams’ (constructors’ / manufacturers’) classification of the race
-    #: beside the drivers’ one; null when it does not say (NASCAR), and on races stored before 2026-12-12
-    #: not read since.
+    #: beside the drivers’ one; null when it does not say (NASCAR), and on some older races.
     hasTeamResults: bool | None
 
 
@@ -7010,7 +7057,7 @@ class RaceSessions(TypedDict):
 
 
 class CurrentTyre(TypedDict):
-    """The set of tyres a car is on (since 2026-11-09)."""
+    """The set of tyres a car is on."""
 
     #: The compound.
     compound: TyreCompound
@@ -7074,7 +7121,7 @@ class CyclingStanding(TypedDict):
     #: Total time counted for the young-rider classification, in ms; the source states it for the
     #: classification’s leader (the others carry `youngRiderGapMs`).
     youngRiderTimeMs: int | None
-    #: Gap to the young-rider classification’s leader, in ms (since 2026-12-01).
+    #: Gap to the young-rider classification’s leader, in ms.
     youngRiderGapMs: int | None
 
 
@@ -7082,8 +7129,8 @@ class RaceResult(TypedDict):
     """One competitor’s line in a session’s or a race’s classification."""
 
     #: Place; null for a competitor out of the classification (see `state`), except one the source words
-    #: "Retired" and gives a place (WRC; since 2026-12-24): another competitor, one who finished included,
-    #: can have the same place.
+    #: "Retired" and gives a place (WRC): another competitor, one who finished included, can have the same
+    #: place.
     position: int | None
     #: The driver / rider (a TeamRef, kind individual).
     competitor: TeamRef | None
@@ -7093,7 +7140,7 @@ class RaceResult(TypedDict):
     state: RaceResultState
     #: Why the competitor is out, as the source words it ("Retired", "Not Finished 1st Lap"); null when
     #: classified — except in a series that ranks cars out of the race (NASCAR: "Engine", "Electrical",
-    #: "Accident"; since 2026-11-24).
+    #: "Accident").
     outReason: str | None
     #: The source’s remark on the line, as written: a penalty ("Penalized 5 seconds", F1), the running
     #: state or the reason a car stopped (IndyCar: "Running", "Contact" — IndyCar classifies its
@@ -7140,7 +7187,7 @@ class RaceResult(TypedDict):
     #: Championship points scored here.
     points: float | None
     #: NASCAR: the stage and bonus points within `points`, as the source lists them (0 for a row without
-    #: them in a table that reports them, since 2026-12-07); null elsewhere.
+    #: them in a table that reports them); null elsewhere.
     bonusPoints: float | None
     #: Tyre stints in order (Formula 1 races; empty otherwise).
     tyreStints: list[TyreStint]
@@ -7155,8 +7202,7 @@ class RaceResult(TypedDict):
     #: When the source last updated this line (ISO 8601, whole seconds) — the line’s own timestamp, not
     #: when we read it; null when the source gives none.
     updatedAt: str | None
-    #: Deprecated, always null since 2026-11-19 (nothing is assembled from qualifying parts any more: read
-    #: a part with session={part id}).
+    #: Deprecated, always null (read a part with session={part id}).
     part: str | None
 
 
@@ -7239,9 +7285,7 @@ class RaceCareer(TypedDict):
 
 
 class RaceSeason(TypedDict):
-    """
-    A series season a driver or constructor raced in (GET /v2/teams/{id}/race-seasons). Since 2026-11-22.
-    """
+    """A series season a driver or constructor raced in (GET /v2/teams/{id}/race-seasons)."""
 
     #: The series.
     series: SeriesRef | None
@@ -7264,7 +7308,7 @@ class PlayerOfTheMatchCandidate(TypedDict):
 
 
 class PlayerOfTheMatch(TypedDict):
-    """The fans’ player-of-the-match vote of a fixture (football). Since 2026-11-22."""
+    """The fans’ player-of-the-match vote of a fixture (football)."""
 
     status: PlayerOfTheMatchStatus
     #: When the vote opened.
@@ -7313,7 +7357,7 @@ class PlayerYearEntry(TypedDict):
 
 
 class PlayerYearSummary(TypedDict):
-    """A player’s last 12 months, match by match (GET /v2/players/{id}/last-year). Since 2026-11-22."""
+    """A player’s last 12 months, match by match (GET /v2/players/{id}/last-year)."""
 
     #: Oldest first.
     entries: list[PlayerYearEntry]
@@ -7551,7 +7595,7 @@ class PlayerCareerSeason(TypedDict):
     #: = total ÷ matches, `…Per90` per 90 minutes, `average…` a season mean, `…Percentage` 0–100 (except
     #: baseball’s on-base and slugging percenta…
     statistics: dict[str, float]
-    #: Wins, draws and losses of his team in the matches he played in this row (since 2026-12-02).
+    #: Wins, draws and losses of his team in the matches he played in this row.
     record: CareerRecord | None
 
 
@@ -7599,8 +7643,13 @@ class FixtureCounts(TypedDict):
 class CoverageLeague(TypedDict):
     """A headline competition of a sport and how far back its seasons go."""
 
-    #: Our league id (a series id for motorsport and cycling).
+    #: Our league id.
     id: int
+    #: What `id` is: league (use it with /v2/leagues/{id} and as league=) or series (motorsport and
+    #: cycling: use it with /v2/series/{id}).
+    kind: Literal["league", "series"]
+    #: The route of this competition: /v2/leagues/{id}, or /v2/series/{id} for a series.
+    path: str
     #: League, competition or series name.
     name: str
     #: Seasons in its season list (GET /v2/leagues/{id}/seasons; /v2/series/{id}/seasons for motorsport and
@@ -7678,6 +7727,69 @@ class Coverage(TypedDict):
     history: CoverageHistory
     #: Every sport whose directory has been read, in /v2/sports order.
     bySport: list[SportCoverage]
+
+
+class KeyQuota(TypedDict):
+    """The account’s request quota, shared by all its keys: the same figures as the RateLimit headers."""
+
+    #: Requests in the period.
+    limit: int
+    #: Requests counted so far, at most `limit`.
+    used: int
+    #: Requests left; 0 once a Free trial has ended.
+    remaining: int
+    period: QuotaPeriod
+    #: When the count starts again; null on a trial, whose total never resets.
+    resetsAt: str | None
+
+
+class KeyTrial(TypedDict):
+    """The account’s Free trial."""
+
+    #: When the trial ends or ended.
+    endsAt: str
+    #: true: every other endpoint answers 402 free_trial_ended until a plan is bought.
+    ended: bool
+
+
+class KeyWebSocket(TypedDict):
+    """What a key may do on the WebSocket."""
+
+    #: Connections open at once.
+    connections: int
+    #: Names of the channels it may subscribe, without the part after the colon: "fixture" is fixture:{id},
+    #: "premiumOdds" every premiumOdds channel.
+    channels: list[str]
+
+
+class KeyInfo(TypedDict):
+    """
+    The key that asks: its plan, what it may do and how much is left. A widget key is told only what the widget may do, nothing about the account.
+    """
+
+    type: KeyType
+    #: The account’s plan, e.g. "free", "starter", "pro", "business", "enterprise".
+    plan: str | None
+    #: The plan’s name for display, e.g. "Business".
+    label: str | None
+    #: The Free trial; null on a paid plan and for a widget key.
+    trial: KeyTrial | None
+    #: The request quota; null for a widget key.
+    quota: KeyQuota | None
+    #: Requests per minute, shared by all keys of the account.
+    ratePerMinute: int | None
+    #: How many days back the plan reaches.
+    historyDays: int | None
+    #: The first UTC day the plan reaches today.
+    historyFrom: str | None
+    #: Whether answers carry image URLs (false on Free: they are null).
+    images: bool
+    #: The WebSocket; null when the key cannot open one.
+    webSocket: KeyWebSocket | None
+    #: Whether the key may read the premium odds.
+    premiumOdds: bool
+    #: For a widget key, the only endpoints it may call, e.g. "GET /v2/livescores".
+    endpoints: list[str] | None
 
 
 class TeamRanking(TypedDict):
@@ -7891,7 +8003,7 @@ class Pitch(TypedDict):
 
 class SeasonPitch(TypedDict):
     """
-    One pitch of a player’s league season (baseball): type, speed, where it crossed the plate, its result and the count after it, and where a ball in play went. The fields read as on Pitch. Since 2026-12-11.
+    One pitch of a player’s league season (baseball): type, speed, where it crossed the plate, its result and the count after it, and where a ball in play went. The fields read as on Pitch.
     """
 
     #: The pitch’s number in the at-bat (1 = the first pitch); a play between pitches repeats the last
@@ -7936,7 +8048,7 @@ class SeasonPitch(TypedDict):
 
 class SeasonPitches(TypedDict):
     """
-    Every pitch a baseball player saw at bat, or threw, in one league season: a season pitch plot and spray chart. Since 2026-12-11.
+    Every pitch a baseball player saw at bat, or threw, in one league season: a season pitch plot and spray chart.
     """
 
     #: Every pitch of the season, as the source lists them (by game, then in order).
@@ -7967,7 +8079,7 @@ class Highlight(TypedDict):
 
 class Video(TypedDict):
     """
-    A team’s or player’s video (official channels: match recaps, interviews), hosted by a third party. Since 2026-11-22.
+    A team’s or player’s video (official channels: match recaps, interviews), hosted by a third party.
     """
 
     #: Title.
@@ -8030,14 +8142,13 @@ class TrackingSpot(TypedDict):
 
 class TrackingSummary(TypedDict):
     """
-    What tracking data a fixture has: football (live ball track, live events — the flow of play, set pieces, shots, goals, cards — and the post-match events with positions and passes; since 2026-11-23 the live match timeline), tennis (the live ball track and tracked events, every serve and point; since 2026-11-23 the live match timeline), basketball (the live match timeline with shot locations, the post-match events), ice hockey (the live match timeline with shot locations), darts (the live match timeline: every dart and visit, since 2026-11-13). History from 2026-11-07.
+    What tracking data a fixture has: football (live ball track, live events — the flow of play, set pieces, shots, goals, cards — and the post-match events with positions and passes; the live match timeline), tennis (the live ball track and tracked events, every serve and point; the live match timeline), basketball (the live match timeline with shot locations, the post-match events), ice hockey (the live match timeline with shot locations), darts (the live match timeline: every dart and visit). History starts on 7 November 2026.
     """
 
     #: Our fixture id.
     fixtureId: int
-    #: Sport slug: football, tennis, basketball, ice-hockey, darts (since 2026-11-13), table-tennis or
-    #: american-football (both since 2026-11-24), baseball (since 2026-11-27; timeline only) — the sports
-    #: with tracking data.
+    #: Sport slug: football, tennis, basketball, ice-hockey, darts, table-tennis or american-football,
+    #: baseball (timeline only) — the sports with tracking data.
     sport: Literal[
         "football",
         "tennis",
@@ -8054,31 +8165,29 @@ class TrackingSummary(TypedDict):
     #: The post-match data was read (minutes to an hour after the end): the tracked events, timeline and
     #: player names are final.
     complete: bool
-    #: The scheduled start: the fixture’s startTime, moved with it when the source reschedules (since
-    #: 2026-11-24; before, the slot the match was first listed with).
+    #: The scheduled start: the fixture’s startTime, moved with it when the source reschedules.
     startedAt: str | None
     #: Ball frames recorded (GET /v2/fixtures/{id}/tracking/ball): football about 14 a minute in play;
     #: tennis about one per shot; basketball the scout’s ball spots, one every few seconds of play on the
-    #: matches whose scout spots the ball (since 20…
+    #: matches whose scout spots the ball.
     ballFrames: int
     #: Scout spot sets recorded (GET /v2/fixtures/{id}/tracking/spots): ice hockey, the scout’s last puck
-    #: spots, a new set every second or two of play on the matches whose scout spots the puck (since
-    #: 2026-12-11).
+    #: spots, a new set every second or two of play on the matches whose scout spots the puck.
     scoutSpots: int
     #: Rally events recorded (GET /v2/fixtures/{id}/tracking/rally): table tennis, the serves, bounces,
     #: nets and rally ends with the players’ positions, about one a second in play on the matches whose
-    #: tracker draws the rally (since 2026-12-12).
+    #: tracker draws the rally.
     rallyEvents: int
     #: Tracked events (GET /v2/fixtures/{id}/tracking/events).
     events: int
     #: Timeline events (GET /v2/fixtures/{id}/tracking/timeline without types; basketball, ice hockey and
-    #: darts; football and tennis since 2026-11-23, table tennis since 2026-11-24, live only).
+    #: darts; football, tennis and table tennis only for matches we followed live).
     timelineEvents: int
 
 
 class BallFrame(TypedDict):
     """
-    One ball position: football’s and tennis’s live ball track; basketball’s scout ball spots (since 2026-12-11) — where the source’s scout last put the ball, each with its own time, a spot every few seconds of play (not a continuous track; none while play is stopped), on the matches whose scout spots the ball (e.g. KBL). Basketball spots are in the court frame of the timeline and the tracked events (0–100; home shoots at x = 100 in every period; y as their positions).
+    One ball position: football’s and tennis’s live ball track; basketball’s scout ball spots — where the source’s scout last put the ball, each with its own time, a spot every few seconds of play (not a continuous track; none while play is stopped), on the matches whose scout spots the ball (e.g. KBL). Basketball spots are in the court frame of the timeline and the tracked events (0–100; home shoots at x = 100 in every period; y as their positions).
     """
 
     #: When the ball was there (millisecond precision).
@@ -8089,8 +8198,8 @@ class BallFrame(TypedDict):
     #: Across it, in the same frame.
     y: float | None
     #: The side the source gave the frame: football, the side in possession as the source’s scout keeps it
-    #: (since 2026-12-20; it agrees with the possession events of the timeline on about 99 % of frames);
-    #: basketball scout spots, the side the scou…
+    #: (it agrees with the possession events of the timeline on about 99 % of frames); basketball scout
+    #: spots, the side the scout put the ball wit…
     side: Side | None
 
 
@@ -8108,7 +8217,7 @@ class ScoutSpot(TypedDict):
 
 class ScoutSpots(TypedDict):
     """
-    Ice hockey (since 2026-12-11): the source’s scout’s last puck spots as one set, the way its live tracker shows them — up to 4, newest first, each with the side that had the puck. A new set replaces the previous one every second or two of play. Not a track: the spots have no time of their own, only the set has (at); do not interpolate between them.
+    Ice hockey: the source’s scout’s last puck spots as one set, the way its live tracker shows them — up to 4, newest first, each with the side that had the puck. A new set replaces the previous one every second or two of play. Not a track: the spots have no time of their own, only the set has (at); do not interpolate between them.
     """
 
     #: When the source last updated the set (whole seconds).
@@ -8140,7 +8249,7 @@ class RallyPlayer(TypedDict):
 
 class RallyEvent(TypedDict):
     """
-    Table tennis (since 2026-12-12): one event of a rally as the source’s live tracker draws it — the serve, each bounce of the ball on the table, a net, a let and the rally’s end — with both players’ positions, about one a second in play, on the matches whose tracker draws the rally (e.g. Czech Liga Pro, WTT). Oriented with home at x = 0 in every game (the players change ends; the source’s own frame does not).
+    Table tennis: one event of a rally as the source’s live tracker draws it — the serve, each bounce of the ball on the table, a net, a let and the rally’s end — with both players’ positions, about one a second in play, on the matches whose tracker draws the rally (e.g. Czech Liga Pro, WTT). Oriented with home at x = 0 in every game (the players change ends; the source’s own frame does not).
     """
 
     #: Stable key of the event within the fixture.
@@ -8191,7 +8300,7 @@ class TennisGameScore(TypedDict):
 
 
 class TennisViolation(TypedDict):
-    """A tennis violation or penalty’s rule (the tracked play-by-play; since 2026-12-04)."""
+    """A tennis violation or penalty’s rule (the tracked play-by-play)."""
 
     #: The class of rule, in camelCase: code (a code violation), time (the serve clock) or game; null when
     #: not given.
@@ -8205,7 +8314,7 @@ class TennisViolation(TypedDict):
 
 
 class TennisFault(TypedDict):
-    """A tennis fault row’s serve and call (the tracked play-by-play; since 2026-12-12)."""
+    """A tennis fault row’s serve and call (the tracked play-by-play)."""
 
     #: Which serve was the fault, in camelCase: first (a second serve follows) or second (a double fault);
     #: null when not given.
@@ -8227,7 +8336,7 @@ class TennisChances(TypedDict):
 
 class TennisPointFlags(TypedDict):
     """
-    What a tennis point decided and what the next point can decide, as the source flags them (the tracked play-by-play; since 2026-12-13).
+    What a tennis point decided and what the next point can decide, as the source flags them (the tracked play-by-play).
     """
 
     #: What this point won, in camelCase: game, break (the receiver won the game), set, match; [] for a
@@ -8239,14 +8348,14 @@ class TennisPointFlags(TypedDict):
 
 class TrackedEvent(TypedDict):
     """
-    One event of the tracked play-by-play with its position (football, tennis, basketball). Tennis and football arrive live (football about 9 seconds after they happen, up to about 15: the flow of play, set pieces, shots, goals, cards, substitutions; passes and most details with the post-match read); basketball mostly with the post-match read. An event appears once: a copy the source sends again with the same body and moment under another id is left out (since 2026-11-29).
+    One event of the tracked play-by-play with its position (football, tennis, basketball). Tennis and football arrive live (how far behind play: Data freshness in the docs); basketball mostly with the post-match read. An event appears once: a copy the source sends again with the same body and moment under another id is left out.
     """
 
     #: Stable key of the event within the fixture (REST and WebSocket give the same one).
     key: str
     #: What happened, in camelCase.
     type: str
-    #: When it happened.
+    #: When it happened, as the source first recorded it.
     at: str | None
     #: The side it counts for; null for neutral events (period changes, a ball with nobody on it).
     side: Side | None
@@ -8287,7 +8396,7 @@ class TrackedEvent(TypedDict):
     pointOutcome: str | None
     #: Tennis points: the shots in the rally, when given.
     shots: int | None
-    #: Tennis violation and penalty rows: the rule broken (since 2026-12-04).
+    #: Tennis violation and penalty rows: the rule broken.
     violation: TennisViolation | None
     #: Tennis fault rows: which serve it was and the call (net, footFault, other).
     fault: TennisFault | None
@@ -8307,7 +8416,7 @@ class DartsScore(TypedDict):
 
 class TimelineDarts(TypedDict):
     """
-    Darts detail of a timeline event (since 2026-11-13): a dart (dartThrow) or a visit and what it decided (visit, checkout, setWon, matchWon). Fields that do not apply to the event are null. Some competitions report visits only, no single darts.
+    Darts detail of a timeline event: a dart (dartThrow) or a visit and what it decided (visit, checkout, setWon, matchWon). Fields that do not apply to the event are null. Some competitions report visits only, no single darts.
     """
 
     #: dartThrow: what the dart scored (0 – 60); visit / checkout: the visit’s total (0 – 180).
@@ -8318,9 +8427,9 @@ class TimelineDarts(TypedDict):
     multiplier: int | None
     #: dartThrow: the bed it landed in.
     ring: DartsRing | None
-    #: dartThrow with ring single (since 2026-11-13): the inner single (between the outer bull and the
-    #: treble) or the outer single (between the treble and the double), as the source reports it; null for
-    #: every other ring, every other event and a s…
+    #: dartThrow with ring single: the inner single (between the outer bull and the treble) or the outer
+    #: single (between the treble and the double), as the source reports it; null for every other ring,
+    #: every other event and a single the source do…
     bed: DartsBed | None
     #: dartThrow: thrown at a finishing double.
     doubleAttempt: bool | None
@@ -8346,7 +8455,7 @@ class TableTennisScore(TypedDict):
 
 class TimelineTableTennis(TypedDict):
     """
-    Table-tennis detail of a timeline event (since 2026-11-24): a point and the score it left (type point; side = who won it), or a game won (gameWon). Fields that do not apply are null.
+    Table-tennis detail of a timeline event: a point and the score it left (type point; side = who won it), or a game won (gameWon). Fields that do not apply are null.
     """
 
     #: point: the game it was played in (1 = the first game).
@@ -8382,7 +8491,7 @@ class AmericanFootballPlayer(TypedDict):
 
 class TimelineAmericanFootball(TypedDict):
     """
-    American-football detail of a timeline event (since 2026-11-24): the ball’s spot, down and distance, and a play’s outcome, yards and players. Fields that do not apply are null. A play row is revised in place as the source learns more (outcome, yards, names): the timelineEvent frame is an upsert with the same key.
+    American-football detail of a timeline event: the ball’s spot, down and distance, and a play’s outcome, yards and players. Fields that do not apply are null. A play row is revised in place as the source learns more (outcome, yards, names): the timelineEvent frame is an upsert with the same key.
     """
 
     #: The side the source gives the row: on a scrimmage play the offense; on a kickoff the side that
@@ -8414,7 +8523,7 @@ class TimelineAmericanFootball(TypedDict):
 
 class TimelineFreeThrow(TypedDict):
     """
-    Basketball free-throw trip of a timeline event (since 2026-12-10): on freeThrowsAwarded, how many free throws were awarded; on a free throw (goal or attemptMissed with points 1) its place in that trip. The source does not link a free throw to its award: a trip’s free throws are the side’s 1-point shots that follow its freeThrowsAwarded event while the clock stands, up to the number awarded; when two trips of a side are open (a technical free throw awarded after a shooting foul’s), each shooter continues his own and a new shooter takes the newest.
+    Basketball free-throw trip of a timeline event: on freeThrowsAwarded, how many free throws were awarded; on a free throw (goal or attemptMissed with points 1) its place in that trip. The source does not link a free throw to its award: a trip’s free throws are the side’s 1-point shots that follow its freeThrowsAwarded event while the clock stands, up to the number awarded; when two trips of a side are open (a technical free throw awarded after a shooting foul’s), each shooter continues his own and a new shooter takes the newest.
     """
 
     #: Free throws in the trip (“2” of “1 of 2”).
@@ -8425,7 +8534,7 @@ class TimelineFreeThrow(TypedDict):
 
 class TimelineBasketball(TypedDict):
     """
-    Basketball detail of a timeline event (since 2026-12-12): a rebound’s side of the court, a foul’s kind, a turnover’s cause, a video review’s outcome and the player’s position. Fields that do not apply are null; null on events with none of them.
+    Basketball detail of a timeline event: a rebound’s side of the court, a foul’s kind, a turnover’s cause, a video review’s outcome and the player’s position. Fields that do not apply are null; null on events with none of them.
     """
 
     #: rebound: offensive or defensive; null when the source does not say (it sends “Unknown” in leagues
@@ -8447,7 +8556,7 @@ class TimelineBasketball(TypedDict):
 
 class TimelineIceHockey(TypedDict):
     """
-    Ice hockey detail of a timeline event (since 2026-12-15): the position of the player it names. Null on events naming no player or one without a position.
+    Ice hockey detail of a timeline event: the position of the player it names. Null on events naming no player or one without a position.
     """
 
     #: The position of the event’s player (`player`: the scorer on a goal) as the source abbreviates it
@@ -8457,7 +8566,7 @@ class TimelineIceHockey(TypedDict):
 
 class TimelineFootball(TypedDict):
     """
-    Football detail of a timeline event (since 2026-12-20): the state of play on a matchSituation event. Null on other football events.
+    Football detail of a timeline event: the state of play on a matchSituation event. Null on other football events.
     """
 
     #: What the side in possession (TimelineEvent.side) is doing, in camelCase: safe (keeping the ball),
@@ -8467,7 +8576,7 @@ class TimelineFootball(TypedDict):
 
 class TimelineEvent(TypedDict):
     """
-    One event of the match timeline (basketball, ice hockey, darts; football and tennis since 2026-11-23; table tennis since 2026-11-24): shots with their location, saves, penalties, goals, set pieces, periods; in darts every dart and visit. Live since 2026-11-13, about 5 seconds after it happens (football and tennis about 2 seconds behind play, up to 4 seconds; the tracking:{id} timelineEvent frame); the source may revise or withdraw an event later. Withdrawn events are left out, and so is a football goal a VAR review overturned (the source keeps it; since 2026-11-28). A goal, period score, timeout, card, penalty or injury row the source posts again at the same second with the same content (and, where it has one, the same player) appears once (since 2026-11-29); so does a football matchSituation or possession event (since 2026-12-20). A match end the source posts again with the same content and no period start between appears once too (since 2026-11-30). Football and tennis timelines are recorded live only: a match not recorded live has none.
+    One event of the match timeline (basketball, ice hockey, darts, football, tennis, table tennis): shots with their location, saves, penalties, goals, set pieces, periods; in darts every dart and visit. Live, also as the tracking:{id} timelineEvent frame (how far behind play: Data freshness in the docs); the source may revise or withdraw an event later. Withdrawn events are left out, and so is a football goal a VAR review overturned (the source keeps it). A goal, period score, timeout, card, penalty or injury row the source posts again at the same second with the same content (and, where it has one, the same player) appears once; so does a football matchSituation or possession event. A match end the source posts again with the same content and no period start between appears once too. Football and tennis timelines are recorded live only: a match not recorded live has none.
     """
 
     #: Stable key of the event within the fixture.
@@ -8490,10 +8599,10 @@ class TimelineEvent(TypedDict):
     #: = 0 all match (TrackingCoordinates court, rink or pitch).
     position: TrackingSpot | None
     #: The player’s name (the scorer on a goal; in basketball also the blocker on a block, the fouler on a
-    #: foul and the stealer on a steal, since 2026-12-12), first name first, when the source names one.
+    #: foul and the stealer on a steal), first name first, when the source names one.
     player: str | None
     #: Our id of that player (GET /v2/players/{id}), when the source identifies him and he is in the
-    #: fixture’s lineups (since 2026-12-10); null otherwise.
+    #: fixture’s lineups; null otherwise.
     playerId: int | None
     #: Goal assists by name, in order.
     assists: list[str]
@@ -8502,35 +8611,31 @@ class TimelineEvent(TypedDict):
     #: Ice hockey suspensions: the penalty minutes.
     penaltyMinutes: int | None
     #: The home score after the event (goals, period scores, the end; an ice hockey shoot-out attempt —
-    #: type penalty —: the shoot-out’s tally after it, since 2026-11-13).
+    #: type penalty —: the shoot-out’s tally after it).
     homeScore: int | None
     #: The away score after the event.
     awayScore: int | None
-    #: Darts: the dart or visit (since 2026-11-13); null in other sports and on darts events that are
-    #: neither.
+    #: Darts: the dart or visit; null in other sports and on darts events that are neither.
     darts: TimelineDarts | None
-    #: Table tennis: the point or game won (since 2026-11-24); null in other sports and on other
-    #: table-tennis events.
+    #: Table tennis: the point or game won; null in other sports and on other table-tennis events.
     tableTennis: TimelineTableTennis | None
-    #: American football: spot, down and distance, and a play’s detail (since 2026-11-24); null in other
-    #: sports and on American-football events without them.
+    #: American football: spot, down and distance, and a play’s detail; null in other sports and on
+    #: American-football events without them.
     americanFootball: TimelineAmericanFootball | None
-    #: Baseball: the count, outs, bases and a play’s detail (since 2026-11-27); null in other sports and on
-    #: baseball events without them.
+    #: Baseball: the count, outs, bases and a play’s detail; null in other sports and on baseball events
+    #: without them.
     baseball: TimelineBaseball | None
     #: Basketball: the free-throw trip — awarded on freeThrowsAwarded, “n of awarded” on each of its free
-    #: throws (since 2026-12-10); null on other events and on a free throw whose award the timeline lacks.
+    #: throws; null on other events and on a free throw whose award the timeline lacks.
     freeThrow: TimelineFreeThrow | None
     #: Basketball: a rebound’s side of the court, a foul’s kind, a turnover’s cause, a video review’s
-    #: outcome, the player’s position (since 2026-12-12); null in other sports and on basketball events
-    #: without them.
+    #: outcome, the player’s position; null in other sports and on basketball events without them.
     basketball: TimelineBasketball | None
     #: Ice hockey: the position of the player the event names, as the source’s tracker prints it after the
-    #: name (since 2026-12-15); null in other sports and on ice hockey events naming no player or one
-    #: without a position.
+    #: name; null in other sports and on ice hockey events naming no player or one without a position.
     iceHockey: TimelineIceHockey | None
-    #: Football: the state of play on a matchSituation event (since 2026-12-20); null in other sports and
-    #: on other football events.
+    #: Football: the state of play on a matchSituation event; null in other sports and on other football
+    #: events.
     football: TimelineFootball | None
 
 
@@ -8548,13 +8653,12 @@ class TrackingSnapshot(TypedDict):
     ball: list[BallFrame]
     #: The newest tracked events (up to 100), oldest first.
     events: list[TrackedEvent]
-    #: The newest timeline events (up to 100), oldest first — basketball, ice hockey and darts (since
-    #: 2026-11-13), football and tennis (since 2026-11-23), table tennis (since 2026-11-24); [] without a
-    #: timeline.
+    #: The newest timeline events (up to 100), oldest first — basketball, ice hockey and darts, football
+    #: and tennis, table tennis; [] without a timeline.
     timeline: list[TimelineEvent]
-    #: Ice hockey: the newest scout spot set (since 2026-12-11); null without one.
+    #: Ice hockey: the newest scout spot set; null without one.
     spots: ScoutSpots | None
-    #: Table tennis: the newest rally events (up to 100), oldest first (since 2026-12-12); [] without them.
+    #: Table tennis: the newest rally events (up to 100), oldest first; [] without them.
     rally: list[RallyEvent]
 
 
@@ -8562,9 +8666,7 @@ class WsWelcome(TypedDict):
     """First frame after connecting."""
 
     type: Literal["welcome"]
-    #: Protocol version — 5 since 2026-11-19 (race:{id} sessions in their own frame); 4 from 2026-10-23
-    #: evening (a fixture entering a list channel arrives as a `fixture` frame), 3 earlier that day, 2 from
-    #: 2026-10-19.
+    #: Protocol version.
     protocol: int
     #: The server pings this often; answer pings (the browser does) or be dropped.
     heartbeatMs: int
@@ -8584,19 +8686,19 @@ class WsSnapshot(TypedDict):
     #: Server time, Unix milliseconds.
     ts: int
     #: livescores / sport:{slug} / league:{id} / team:{id}: Fixture[] (league: that league’s in-progress
-    #: fixtures; team: that team’s, home or away — since 2026-11-04); fixture:{id}: Fixture, or null if
-    #: unavailable; race:{id}: RaceSnapshot, or nul…
+    #: fixtures; team: that team’s, home or away); fixture:{id}: Fixture, or null if unavailable;
+    #: race:{id}: RaceSnapshot, or null if unavailable; o…
     data: list[Fixture] | Fixture | RaceSnapshot | Odds | TrackingSnapshot | None
 
 
 class WsDelta(TypedDict):
     """
-    One fixture changed. On livescores / sport:{slug} / league:{id} / team:{id} a delta only names a fixture the channel already gave you (in its snapshot or a `fixture` frame); a fixture that leaves the channel (finished, canceled) gets one last delta saying so. Deltas carry live-feed changes and the corrections a board refresh makes; a score that goes DOWN (a disallowed goal, a corrected basket) arrives up to 1.5 s after the source sends it — the source sometimes re-sends an older score for a moment, and such flaps are dropped; a REST refetch of /fixtures/{id} can still be a few seconds newer — resync now and then if you need it exact.
+    One fixture changed. On livescores / sport:{slug} / league:{id} / team:{id} a delta only names a fixture the channel already gave you (in its snapshot or a `fixture` frame); a fixture that leaves the channel (finished, canceled) gets one last delta saying so. Deltas carry live-feed changes and the corrections a board refresh makes; a score that goes DOWN (a disallowed goal, a corrected basket) arrives about a second after the source sends it — the source sometimes re-sends an older score for a moment, and such flaps are dropped; a REST refetch of /fixtures/{id} can still be a few seconds newer — resync now and then if you need it exact.
     """
 
     type: Literal["delta"]
     channel: str
-    #: Previous seq + 1 on this channel; a gap means a delta was lost — send resync.
+    #: Previous seq + 1 on this channel; a gap means a frame was lost.
     seq: int
     #: Server time, Unix milliseconds.
     ts: int
@@ -8627,7 +8729,7 @@ class WsFixture(TypedDict):
 
 class WsRemoved(TypedDict):
     """
-    The fixture no longer exists: the source deleted it (a duplicate it created by mistake, an event it withdrew). Drop it — /v2/fixtures/{id} and every endpoint below it answer 404 “the source removed this fixture” from now on. Sent on fixture:{id}, and on livescores / sport:{slug} / league:{id} / team:{id} when the fixture was in the channel’s set. The same deletion is the `fixture.removed` webhook, a `removed` moment on /v2/livescores/wire and an entry in /v2/fixtures/changed `meta.removed`. Should the source bring the event back, a `restored` frame says so (since 2026-12-16), then it re-enters like any fixture: a `fixture` frame on the lists, a delta with its whole status on fixture:{id}. Since 2026-12-14.
+    The fixture no longer exists: the source deleted it (a duplicate it created by mistake, an event it withdrew). Drop it — /v2/fixtures/{id} and every endpoint below it answer 404 “the source removed this fixture” from now on. Sent on fixture:{id}, and on livescores / sport:{slug} / league:{id} / team:{id} when the fixture was in the channel’s set. The same deletion is the `fixture.removed` webhook, a `removed` moment on /v2/livescores/wire and an entry in /v2/fixtures/changed `meta.removed`. Should the source bring the event back, a `restored` frame says so, then it re-enters like any fixture: a `fixture` frame on the lists, a delta with its whole status on fixture:{id}.
     """
 
     type: Literal["removed"]
@@ -8645,7 +8747,7 @@ class WsRemoved(TypedDict):
 
 class WsRestored(TypedDict):
     """
-    A fixture announced removed (a `removed` frame) exists again: the source brought the event back. Undo the removal — its state follows at once in its own frames: on the lists a `fixture` frame when it is live, on fixture:{id} a delta with its whole status and scores; /v2/fixtures/{id} answers again. Sent once per removal when the fixture returns within a day of it, on the channels its `removed` frame went to (fixture:{id}; also livescores / sport:{slug} / league:{id} / team:{id} when it was listed). Rarely it arrives just after the fixture’s status update (two paths saw the return): treat it as “undo the removal”, not as an ordering marker. The same return is the `fixture.restored` webhook. Since 2026-12-16.
+    A fixture announced removed (a `removed` frame) exists again: the source brought the event back. Undo the removal — its state follows at once in its own frames: on the lists a `fixture` frame when it is live, on fixture:{id} a delta with its whole status and scores; /v2/fixtures/{id} answers again. Sent once per removal when the fixture returns within a day of it, on the channels its `removed` frame went to (fixture:{id}; also livescores / sport:{slug} / league:{id} / team:{id} when it was listed). Rarely it arrives just after the fixture’s status update (two paths saw the return): treat it as “undo the removal”, not as an ordering marker. The same return is the `fixture.restored` webhook.
     """
 
     type: Literal["restored"]
@@ -8679,7 +8781,7 @@ class WsSubscribed(TypedDict):
 
 class WsEvents(TypedDict):
     """
-    fixture:{id} channels of fixtures in play: the match events changed (goal, card, substitution, VAR decision, period, …). Fetched from REST by the server — the live feed carries no events: refetched about 20 s and 45 s after each score, red-card or status change and every 30 s while in play (cards and substitutions have no signal). Sent only when the list changed; a goal that is chalked off arrives in `changes.removed`, never before REST confirms it. The list is whole, so a missed frame costs nothing; before the first one, read GET /v2/fixtures/{id}/events.
+    fixture:{id} channels of fixtures in play: the match events changed (goal, card, substitution, VAR decision, period, …). Fetched from REST by the server — the live feed carries no events: read again 2, 10, 20, 45 and 90 s after each score, red-card or status change, and every 10 s while in play and someone is subscribed (cards and substitutions have no signal). Sent only when the list changed; a goal that is chalked off arrives in `changes.removed`, never before REST confirms it. The list is whole, so a missed frame costs nothing; before the first one, read GET /v2/fixtures/{id}/events.
     """
 
     type: Literal["events"]
@@ -8700,7 +8802,7 @@ class WsEvents(TypedDict):
 
 class WsStatistics(TypedDict):
     """
-    fixture:{id} channels of fixtures in play: the match statistics changed — the whole object, as GET /v2/fixtures/{id}/statistics. Polled from REST every 30 s while someone is subscribed (plus once after full time); sent only when the content changed. Expect ~30–60 s behind the pitch.
+    fixture:{id} channels of fixtures in play: the match statistics changed — the whole object, as GET /v2/fixtures/{id}/statistics. Read every 10 s while someone is subscribed, and once after full time. Sent only when the content changed. How far behind play it is: Data freshness in the docs.
     """
 
     type: Literal["statistics"]
@@ -8718,7 +8820,7 @@ class WsStatistics(TypedDict):
 
 class WsLineups(TypedDict):
     """
-    fixture:{id} channels: the lineups changed — the whole object, as GET /v2/fixtures/{id}/lineups (per-player statistics included). Before kick-off: when the source announces them, and football’s confirmed lineups are read again every minute from 10 minutes before the start until play begins (at most 30 minutes past the scheduled start), a frame only when the lineup itself changed (since 2026-12-24). In play: read every 10 s while subscribed, sent only on a change; substitutions arrive as events too.
+    fixture:{id} channels: the lineups changed — the whole object, as GET /v2/fixtures/{id}/lineups (per-player statistics included). Before kick-off: when the source announces them, and football’s confirmed lineups are read again every minute from 10 minutes before the start until play begins (at most 30 minutes past the scheduled start), a frame only when the lineup itself changed. In play: read every 10 s while subscribed, sent only on a change; substitutions arrive as events too.
     """
 
     type: Literal["lineups"]
@@ -8736,7 +8838,7 @@ class WsLineups(TypedDict):
 
 class WsPlayByPlay(TypedDict):
     """
-    fixture:{id} channels of football, basketball and American football fixtures in play: the source’s play by play (text commentary) changed. Polled from REST every 20 s while someone is subscribed (the source’s own page re-polls every 15–20 s), plus once after full time; sent only when the list changed, from the first changed entry on. American football: each play is also sent as soon as the source’s play tracker describes it (within about a second), ahead of the commentary, which lists it about 50 s later: such an entry has its text, clock, type, side and possession, with down, yardsToGo, goalToGo, ballOn and drive null, and is replaced (same place in the list) when the commentary lists the play; GET /v2/fixtures/{id}/play-by-play serves the commentary alone, so `total` can be ahead of it by those plays. Before the first frame, read GET /v2/fixtures/{id}/play-by-play.
+    fixture:{id} channels of football, basketball and American football fixtures in play: the source’s play by play (text commentary) changed. Read every 10 s while someone is subscribed, and once after full time; sent only when the list changed, from the first changed entry on. American football: each play is also sent as soon as the source’s play tracker describes it, ahead of the commentary: such an entry has its text, clock, type, side and possession, with down, yardsToGo, goalToGo, ballOn and drive null, and is replaced (same place in the list) when the commentary lists the play; GET /v2/fixtures/{id}/play-by-play serves the commentary alone, so `total` can be ahead of it by those plays. Before the first frame, read GET /v2/fixtures/{id}/play-by-play.
     """
 
     type: Literal["playByPlay"]
@@ -8782,7 +8884,7 @@ class InningsChange(TypedDict):
 
 class WsPoints(TypedDict):
     """
-    fixture:{id} channels of cricket fixtures in play: new balls (ball by ball, as GET /v2/fixtures/{id}/points). Read as soon as the live feed moves an innings’ runs, wickets or overs (and once more 3 s later when the source’s list does not have the ball yet), plus every 10 s while someone is subscribed and once after the finish; sent only when an over changed, from that over on. The same plans as REST /points (Pro and above; the fixture channel is Business and Enterprise). Before the first frame, read GET /v2/fixtures/{id}/points. Since 2026-12-01.
+    fixture:{id} channels of cricket fixtures in play: new balls (ball by ball, as GET /v2/fixtures/{id}/points). Read as soon as the live feed moves an innings’ runs, wickets or overs (and once more 3 s later when the source’s list does not have the ball yet), plus every 10 s while someone is subscribed and once after the finish; sent only when an over changed, from that over on. The same plans as REST /points (Pro and above; the fixture channel is Business and Enterprise). Before the first frame, read GET /v2/fixtures/{id}/points.
     """
 
     type: Literal["points"]
@@ -8801,7 +8903,7 @@ class WsPoints(TypedDict):
 
 class WsPointByPoint(TypedDict):
     """
-    fixture:{id} channels of tennis fixtures in play: the point by point changed — a point was played, a game or a set ended. The whole object, as GET /v2/fixtures/{id}/points (format `tennis`: sets → games → points). Read every 10 s while someone is subscribed (backed off while the source has none), plus once after the finish; sent only when it changed. Cricket keeps its own `points` frames. The same plans as REST /points (Pro and above; the fixture channel is Business and Enterprise). Before the first frame, read GET /v2/fixtures/{id}/points. Since 2026-12-13.
+    fixture:{id} channels of tennis, volleyball, table tennis and badminton fixtures in play: the point by point changed — a point was played, a game or a set ended. The whole object, as GET /v2/fixtures/{id}/points. Read every 10 s while someone is subscribed (backed off while the source has none), plus once after the finish; sent only when it changed. Cricket keeps its own `points` frames. The same plans as REST /points (Pro and above; the fixture channel is Business and Enterprise). Before the first frame, read GET /v2/fixtures/{id}/points.
     """
 
     type: Literal["pointByPoint"]
@@ -8812,7 +8914,7 @@ class WsPointByPoint(TypedDict):
     ts: int
     #: Our fixture id.
     id: int
-    #: Sport slug of the fixture (tennis).
+    #: Sport slug of the fixture.
     sport: str
     #: The whole point by point, as GET /v2/fixtures/{id}/points returns it: replace yours.
     pointByPoint: Points
@@ -8820,7 +8922,7 @@ class WsPointByPoint(TypedDict):
 
 class WsGames(TypedDict):
     """
-    fixture:{id} channels of esports fixtures: the games (maps) list changed — a game started or ended, a map score (rounds, kills) moved, or the source filled a finished map’s halves and starting side (often 20–35 min after the map ends). The whole list, as GET /v2/fixtures/{id}/games. Read every 10 s while the series is in play and someone is subscribed, after each map’s end while the source has not filled it, and whenever a REST read stores a new copy; sent only when the content changed. Before the first frame, read GET /v2/fixtures/{id}/games. Since 2026-12-12.
+    fixture:{id} channels of esports fixtures: the games (maps) list changed — a game started or ended, a map score (rounds, kills) moved, or the source filled a finished map’s halves and starting side (often 20–35 min after the map ends). The whole list, as GET /v2/fixtures/{id}/games. Read every 10 s while the series is in play and someone is subscribed, after each map’s end while the source has not filled it, and whenever a REST read stores a new copy; sent only when the content changed. Before the first frame, read GET /v2/fixtures/{id}/games.
     """
 
     type: Literal["games"]
@@ -8839,7 +8941,7 @@ class WsGames(TypedDict):
 
 class WsMomentum(TypedDict):
     """
-    fixture:{id} channels of football fixtures in play: the momentum graph changed — the whole object, as GET /v2/fixtures/{id}/momentum (one point per minute, so about once a minute). Polled every 30 s while subscribed, plus once after full time; sent only when it changed.
+    fixture:{id} channels of football, ice hockey and tennis fixtures in play: the momentum graph changed — the whole object, as GET /v2/fixtures/{id}/momentum. Read every 10 s while someone is subscribed, and once after the finish; sent only when it changed.
     """
 
     type: Literal["momentum"]
@@ -8857,7 +8959,7 @@ class WsMomentum(TypedDict):
 
 class WsShotmap(TypedDict):
     """
-    fixture:{id} channels of football fixtures in play: the shot map changed (a new shot, or the source corrected one). Polled every 30 s while subscribed, plus once after full time; sent only when it changed. Expect ~30–60 s behind the pitch.
+    fixture:{id} channels of football fixtures in play: the shot map changed (a new shot, or the source corrected one). Read every 10 s while someone is subscribed, and once after full time. Sent only when it changed. How far behind play it is: Data freshness in the docs.
     """
 
     type: Literal["shotmap"]
@@ -8876,7 +8978,7 @@ class WsShotmap(TypedDict):
 
 class WsRace(TypedDict):
     """
-    race:{id}: the race changed — its status, winner or dates. The whole Race, as GET /v2/races/{id} (no sessions since protocol 5: raceSessions frames). Polled from REST every 60 s while a session runs or starts within 15 minutes (the live feed carries nothing for race sports).
+    race:{id}: the race changed — its status, winner or dates. The whole Race, as GET /v2/races/{id} (its sessions come in raceSessions frames). Read every 10 s while a session runs or starts within 15 minutes (the live feed carries nothing for race sports).
     """
 
     type: Literal["race"]
@@ -8894,7 +8996,7 @@ class WsRace(TypedDict):
 
 class WsRaceSessions(TypedDict):
     """
-    race:{id}: a session started or ended, or its schedule moved. Polled from REST like the race (every 60 s while a session runs or starts within 15 minutes); sent only when the list changed. Since protocol 5.
+    race:{id}: a session started or ended, or its schedule moved. Read every 10 s while a session runs or starts within 15 minutes; sent only when the list changed.
     """
 
     type: Literal["raceSessions"]
@@ -8913,7 +9015,7 @@ class WsRaceSessions(TypedDict):
 
 class WsRaceResults(TypedDict):
     """
-    race:{id}: a session’s classification changed. Polled every 30 s while the session runs, and once more when it ends; sent only when it changed.
+    race:{id}: a session’s classification changed. Read every 2 s while the session runs, and once more when it ends; sent only when it changed.
     """
 
     type: Literal["raceResults"]
@@ -8934,7 +9036,7 @@ class WsRaceResults(TypedDict):
 
 class WsOdds(TypedDict):
     """
-    odds:{fixtureId}: prices changed (since 2026-11-04). In-play and pre-match price moves arrive from the source’s live odds feed within about a second; suspensions, new markets and settlement flags from a REST re-read (every 30 s while the match is in play, every 2 minutes before). Keep the snapshot (an Odds, as GET /v2/fixtures/{id}/odds) and merge each frame by market `key`. Only on `odds:{id}` — no other channel carries odds.
+    odds:{fixtureId}: prices changed. The main market of football (result), tennis (winner) and volleyball (winner) moves within about a second. Every other market, suspensions, new markets and settlement flags follow every 30 s while the match is in play and every 2 minutes before it. Keep the snapshot (an Odds, as GET /v2/fixtures/{id}/odds) and merge each frame by market `key`. Only on `odds:{id}` — no other channel carries odds.
     """
 
     type: Literal["odds"]
@@ -8958,7 +9060,7 @@ class WsOdds(TypedDict):
 
 class WsBall(TypedDict):
     """
-    tracking:{fixtureId} (since 2026-11-12): a new ball position of the live ball track (football about 14 a minute in play, tennis about one per shot), within about a second of the source recording it. Append it to the snapshot’s ball list.
+    tracking:{fixtureId}: a new ball position of the live ball track (football about 14 a minute in play, tennis about one per shot). How far behind play it is: Data freshness in the docs. Append it to the snapshot’s ball list.
     """
 
     type: Literal["ball"]
@@ -8985,7 +9087,7 @@ class WsBall(TypedDict):
 
 class WsTrackedEvent(TypedDict):
     """
-    tracking:{fixtureId} (since 2026-11-12): a new tracked event (tennis live: every ball and player position, serve and point; football live: the flow of play — flowAttack, flowDangerousAttack, flowBallSafe, possessionChange — set pieces, shots, goals, cards and substitutions, about 18 a minute, then passes in a burst with the post-match read; basketball mostly in a burst with the post-match read). Add it by key — a key you already hold is the same event.
+    tracking:{fixtureId}: a new tracked event (tennis live: every ball and player position, serve and point; football live: the flow of play — flowAttack, flowDangerousAttack, flowBallSafe, possessionChange — set pieces, shots, goals, cards and substitutions, about 12 to 18 a minute, and in some competitions passes, which come later than the rest; other details with the post-match read; basketball mostly in a burst with the post-match read). Add it by key — a key you already hold is the same event.
     """
 
     type: Literal["trackedEvent"]
@@ -9012,7 +9114,7 @@ class WsTrackedEvent(TypedDict):
 
 class WsTimelineEvent(TypedDict):
     """
-    tracking:{fixtureId} (since 2026-11-13): a timeline event of basketball, ice hockey or darts, about 5 seconds after it happens (basketball about 4 – 8 a minute, darts about 25 – 30). upsert: add it, or replace the one with the same key (a revision; positions of earlier events of the period can move once its shots tell the side’s attack direction); remove: the source withdrew it. Keep the snapshot’s timeline and apply each frame by key.
+    tracking:{fixtureId}: a timeline event of basketball, ice hockey, darts, football, tennis, table tennis or American football (basketball about 4 – 8 a minute, darts about 25 – 30). How far behind play it is: Data freshness in the docs. upsert: add it, or replace the one with the same key (a revision; positions of earlier events of the period can move once its shots tell the side’s attack direction); remove: the source withdrew it. Keep the snapshot’s timeline and apply each frame by key.
     """
 
     type: Literal["timelineEvent"]
@@ -9043,7 +9145,7 @@ class WsTimelineEvent(TypedDict):
 
 class WsScoutSpots(TypedDict):
     """
-    tracking:{fixtureId} (since 2026-12-11): ice hockey, a new set of the scout’s last puck spots, within about a second of the source updating it. Replace the snapshot’s spots with it.
+    tracking:{fixtureId}: ice hockey, a new set of the scout’s last puck spots, within about a second of the source updating it. Replace the snapshot’s spots with it.
     """
 
     type: Literal["scoutSpots"]
@@ -9070,7 +9172,7 @@ class WsScoutSpots(TypedDict):
 
 class WsRallyEvent(TypedDict):
     """
-    tracking:{fixtureId} (since 2026-12-12): table tennis, a rally event about 3 seconds after it happens (the source’s own delay). upsert: add it, or replace the one with the same key (the source revises a point; a serve sent before its rally’s first bounce can move ends once that bounce tells them); remove: the source withdrew it. Keep the snapshot’s rally and apply each frame by key.
+    tracking:{fixtureId}: table tennis, a rally event about 3 seconds after it happens (the source’s own delay). upsert: add it, or replace the one with the same key (the source revises a point; a serve sent before its rally’s first bounce can move ends once that bounce tells them); remove: the source withdrew it. Keep the snapshot’s rally and apply each frame by key.
     """
 
     type: Literal["rallyEvent"]
@@ -9101,7 +9203,7 @@ class WsRallyEvent(TypedDict):
 
 class WsTrackingStatus(TypedDict):
     """
-    tracking:{fixtureId} (since 2026-11-12): the match ended (final), or its post-match data is in (complete); since 2026-12-06 also final false when the match is interrupted or suspended and when it resumes.
+    tracking:{fixtureId}: the match ended (final), or its post-match data is in (complete); also final false when the match is interrupted or suspended and when it resumes.
     """
 
     type: Literal["trackingStatus"]
@@ -9132,7 +9234,7 @@ class WsTrackingStatus(TypedDict):
 
 class WsScoutSnapshot(TypedDict):
     """
-    scoutScores / scoutScore:{fixtureId} (Business and Enterprise, since 2026-12-16): the scout scores held, sent on subscribe and on resync in place of a snapshot frame (these channels never send `snapshot`). It comes right after a `subscribed` frame (replayed 0) whose seq it is at, and carries no seq of its own; the next scoutScore frame has that seq + 1. Replace what you hold for the channel.
+    scoutScores / scoutScore:{fixtureId} (Business and Enterprise): the scout scores held, sent on subscribe and on resync in place of a snapshot frame (these channels never send `snapshot`). It comes right after a `subscribed` frame (replayed 0) whose seq it is at, and carries no seq of its own; the next scoutScore frame has that seq + 1. Replace what you hold for the channel.
     """
 
     type: Literal["scoutSnapshot"]
@@ -9146,7 +9248,7 @@ class WsScoutSnapshot(TypedDict):
 
 class WsScoutScore(TypedDict):
     """
-    scoutScores / scoutScore:{fixtureId} (Business and Enterprise, since 2026-12-16): a fixture’s scout score changed — the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Replace the one you hold for the fixture. Only these channels carry it; no other channel’s frames or seq change because of it.
+    scoutScores / scoutScore:{fixtureId} (Business and Enterprise): a fixture’s scout score changed — the fastest available score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain authoritative. Replace the one you hold for the fixture. Only these channels carry it; no other channel’s frames or seq change because of it.
     """
 
     type: Literal["scoutScore"]
@@ -9249,7 +9351,7 @@ class PremiumMarket(TypedDict):
     #: Our id of the market type, the same across events.
     typeId: int
     name: str
-    #: The tab or market group it is listed under.
+    #: The market group it is listed under.
     group: str | None
     phase: PremiumMarketPhase
     status: PremiumMarketStatus
@@ -9268,9 +9370,9 @@ class PremiumMarket(TypedDict):
     refs: NotRequired[PremiumMarketRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
     updatedAt: str
-    #: An event’s pre-match market only (since 2026-12-20; on REST and channel snapshots, not on `market`
-    #: frames): true while its prices are past their expected refresh by the source, so they may no longer
-    #: be current (not suspended by us).
+    #: An event’s pre-match market only (on REST and channel snapshots, not on `market` frames): true while
+    #: its prices are past their expected refresh by the source, so they may no longer be current, or while
+    #: its whole event is stale because no e…
     stale: NotRequired[bool]
 
 
@@ -9318,7 +9420,7 @@ class PremiumCompetitionRef(TypedDict):
 
     id: int
     name: str
-    #: The region or country as shown; null when none.
+    #: The region or country as shown.
     region: str | None
 
 
@@ -9338,38 +9440,39 @@ class PremiumEvent(TypedDict):
     phase: PremiumEventPhase
     #: The status as shown ("2nd Half", "Set 3").
     statusText: str | None
-    #: Null before the start.
+    #: Null before the start, and always null in ice hockey, table tennis, volleyball, handball, baseball,
+    #: rugby and American football.
     score: PremiumScore | None
     #: Null when the sport or phase has none.
     clock: PremiumClock | None
     #: How many of its served markets are not closed (GET /v2/premium-odds/events/{id}/markets also lists
     #: the closed ones, with status closed).
     marketCount: int
-    #: Pre-match only (since 2026-12-21): how much of this event’s market list we hold — `main` only the
-    #: main lines, `full` the full market list.
+    #: Pre-match only: how much of this event’s market list we hold — `main` only the main lines, `full`
+    #: the full market list.
     coverage: PremiumCoverage | None
     #: Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references
-    #: name this event; null when none does yet.
+    #: name this event.
     fixtureId: int | None
-    #: Present and true when this event’s home is our fixture’s away side and its away our home side
-    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21; football and
-    #: basketball events, since 2026-12-23, when both team…
+    #: Present and true when this event’s home is our fixture’s away side and its away our home side (only
+    #: when both sides’ names and the start say so for sure): read `home`, `away`, scores, side-named
+    #: selections and the columns "1" and "2" the o…
     sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
     #: Any sport: only on a pre-match event we closed because its match is listed twice and runs under
-    #: another event (since 2026-12-22): that event’s id.
+    #: another event: that event’s id.
     replacedBy: NotRequired[int]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
     updatedAt: str
-    #: In play (since 2026-12-19): true while no fresh data comes from the source for this event, be it in
-    #: an outage of the source or (since 2026-12-23) for this event alone while its match plays on.
+    #: In play: true while no fresh data comes from the source for this event, be it for all events at once
+    #: or for this one alone while its match plays on.
     stale: NotRequired[bool]
     #: While `stale`: in play, since when no fresh data has come for the event — the last change of it we
     #: received (or, when none since, the time we began watching it); pre-match, since when its prices have
-    #: been past their expected refresh.
+    #: been past their expected refresh, or si…
     staleSince: NotRequired[str | None]
 
 
@@ -9382,7 +9485,7 @@ class PremiumSport(TypedDict):
     kind: Literal["match", "outright", "racing"]
     #: Events in play now.
     liveEvents: int
-    #: Events not started yet.
+    #: Pre-match events listed now.
     prematchEvents: int
     #: Open outrights.
     outrights: int
@@ -9394,9 +9497,9 @@ class PremiumCompetition(TypedDict):
     id: int
     sport: PremiumSportRef
     name: str
-    #: The region or country as shown; null when none.
+    #: The region or country as shown.
     region: str | None
-    #: Events held (pre-match and in play).
+    #: Events listed now (pre-match and in play).
     events: int
     #: Open outrights.
     outrights: int
@@ -9419,6 +9522,8 @@ class PremiumMarketType(TypedDict):
 
     id: int
     sport: PremiumSportRef
+    #: The market’s name as last seen in one match, not a general label: it can hold that match’s score or
+    #: a team’s name (“Goal Line (0-0)”).
     name: str
     #: The types of the other phase that are the same bet: the in-play ones of a pre-match type, the
     #: pre-match ones of an in-play type.
@@ -9441,38 +9546,39 @@ class PremiumLiveEvent(TypedDict):
     phase: PremiumEventPhase
     #: The status as shown ("2nd Half", "Set 3").
     statusText: str | None
-    #: Null before the start.
+    #: Null before the start, and always null in ice hockey, table tennis, volleyball, handball, baseball,
+    #: rugby and American football.
     score: PremiumScore | None
     #: Null when the sport or phase has none.
     clock: PremiumClock | None
     #: How many of its served markets are not closed (GET /v2/premium-odds/events/{id}/markets also lists
     #: the closed ones, with status closed).
     marketCount: int
-    #: Pre-match only (since 2026-12-21): how much of this event’s market list we hold — `main` only the
-    #: main lines, `full` the full market list.
+    #: Pre-match only: how much of this event’s market list we hold — `main` only the main lines, `full`
+    #: the full market list.
     coverage: PremiumCoverage | None
     #: Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references
-    #: name this event; null when none does yet.
+    #: name this event.
     fixtureId: int | None
-    #: Present and true when this event’s home is our fixture’s away side and its away our home side
-    #: (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21; football and
-    #: basketball events, since 2026-12-23, when both team…
+    #: Present and true when this event’s home is our fixture’s away side and its away our home side (only
+    #: when both sides’ names and the start say so for sure): read `home`, `away`, scores, side-named
+    #: selections and the columns "1" and "2" the o…
     sidesSwapped: NotRequired[bool]
     #: Ids of this event that were joined into it.
     mergedIds: NotRequired[list[int]]
     #: Any sport: only on a pre-match event we closed because its match is listed twice and runs under
-    #: another event (since 2026-12-22): that event’s id.
+    #: another event: that event’s id.
     replacedBy: NotRequired[int]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumLiveEventRefs]
     #: When we last saw the source change it (ISO 8601 UTC).
     updatedAt: str
-    #: In play (since 2026-12-19): true while no fresh data comes from the source for this event, be it in
-    #: an outage of the source or (since 2026-12-23) for this event alone while its match plays on.
+    #: In play: true while no fresh data comes from the source for this event, be it for all events at once
+    #: or for this one alone while its match plays on.
     stale: NotRequired[bool]
     #: While `stale`: in play, since when no fresh data has come for the event — the last change of it we
     #: received (or, when none since, the time we began watching it); pre-match, since when its prices have
-    #: been past their expected refresh.
+    #: been past their expected refresh, or si…
     staleSince: NotRequired[str | None]
     #: The event’s main in-play markets, at most 3: the first of its in-play markets in the source’s own
     #: order (the match result or moneyline and the main lines come first) that the source shows open,
@@ -9498,7 +9604,9 @@ class PremiumLinkedEventsMarkets(TypedDict):
 
 
 class PremiumPricePoint(TypedDict):
-    """One observed premium price change, in order; no resampling."""
+    """
+    One observed premium price change, in order; no resampling. `marketStatus` is the source’s own flag of the market at that moment: it can be `open` while none of the market’s prices was.
+    """
 
     #: When we received the change (our clock).
     at: str
@@ -9529,7 +9637,9 @@ class PremiumSettlement(TypedDict):
 
 
 class PremiumEventResult(TypedDict):
-    """The last state of a premium odds event that left play."""
+    """
+    The last state of a premium odds event that left play. Not available yet: no result is served today.
+    """
 
     #: Our premium odds event id.
     eventId: int
@@ -9669,7 +9779,7 @@ class PremiumMeeting(TypedDict):
     id: int
     sport: PremiumSportRef
     name: str
-    #: The region or country as shown; null when none.
+    #: The region or country as shown.
     region: str | None
     #: The UTC day of the meeting’s first race (the source gives no meeting dates yet: a meeting is the
     #: races of one course close in time).
@@ -9699,7 +9809,7 @@ class PremiumRaceResult(TypedDict):
 
 class WsPremiumOddsSnapshot(TypedDict):
     """
-    Premium odds channels (since 2026-12-18): the channel’s state, sent on subscribe and on resync in place of a snapshot frame. It comes right after a `subscribed` frame whose seq it is at and carries no seq of its own; the next frame has that seq + 1. Replace what you hold for the channel and keep that `subscribed` seq as your last seq (the `lastSeq` of a reconnect). Not sent after a `lastSeq` replay: the replayed frames bring you up to date.
+    Premium odds channels: the channel’s state, sent on subscribe and on resync in place of a snapshot frame. It comes right after a `subscribed` frame whose seq it is at and carries no seq of its own; the next frame has that seq + 1. Replace what you hold for the channel and keep that `subscribed` seq as your last seq (the `lastSeq` of a reconnect). Not sent after a `lastSeq` replay: the replayed frames bring you up to date.
     """
 
     type: Literal["premiumOddsSnapshot"]
@@ -9713,7 +9823,7 @@ class WsPremiumOddsSnapshot(TypedDict):
 
 class WsPremiumPrice(TypedDict):
     """
-    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event (no market is a headline one today, so these come on premiumOdds:event:{id} only): prices, lines or states of a market’s selections changed. Set those fields on each held selection (find it by `marketId` and `selectionId`); a moved line keeps its selection id. When a line moves, its price and the line can arrive in separate frames, up to about a second apart. The frame has no `updatedAt`: a REST read gives the selection’s.
+    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event: prices, lines or states of a market’s selections changed. Set those fields on each held selection (find it by `marketId` and `selectionId`); a moved line keeps its selection id. When a line moves, its price and the line can arrive in separate frames, up to about a second apart. The frame has no `updatedAt`: a REST read gives the selection’s.
     """
 
     type: Literal["price"]
@@ -9732,7 +9842,7 @@ class WsPremiumPrice(TypedDict):
 
 class WsPremiumMarket(TypedDict):
     """
-    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event (no market is a headline one today, so these come on premiumOdds:event:{id} only): a new market, or one whose name, columns or selections changed — the WHOLE market. Upsert it by `market.id` (on the live channels into the `headline` of the event `eventId` names). On the live channels also a market entering the event’s `headline` (since 2026-12-21).
+    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event: a new market, or one whose name, columns or selections changed — the WHOLE market. Upsert it by `market.id` (on the live channels into the `headline` of the event `eventId` names). On the live channels also a market entering the event’s `headline`.
     """
 
     type: Literal["market"]
@@ -9748,7 +9858,7 @@ class WsPremiumMarket(TypedDict):
 
 class WsPremiumMarketStatus(TypedDict):
     """
-    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event (no market is a headline one today, so these come on premiumOdds:event:{id} only): a whole market was suspended, reopened or closed. Set the market’s status; closed means it is no longer offered (show it closed or remove it).
+    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event: a whole market was suspended, reopened or closed. Also sent as `suspended` when the last open price of the market is suspended or gone, and as `open` when one opens again. Set the market’s status; closed means it is no longer offered (show it closed or remove it).
     """
 
     type: Literal["marketStatus"]
@@ -9766,7 +9876,7 @@ class WsPremiumMarketStatus(TypedDict):
 
 class WsPremiumMarketRemoved(TypedDict):
     """
-    premiumOdds:event:{id}: a market is gone. Not sent on premiumOdds:event:{id} today: a market the source stops listing arrives as `marketStatus` closed, which you may treat the same way. premiumOdds:live / premiumOdds:live:{sport} (since 2026-12-21): a market left the event’s `headline` (another main market now ranks ahead of it, or it closed or is no longer served); delete it from that event’s headline — it may still be on premiumOdds:event:{id}.
+    premiumOdds:event:{id}: a market is gone. Not sent on premiumOdds:event:{id} today: a market the source stops listing arrives as `marketStatus` closed, which you may treat the same way. premiumOdds:live / premiumOdds:live:{sport}: a market left the event’s `headline` (another main market now ranks ahead of it, or it closed or is no longer served); delete it from that event’s headline — it may still be on premiumOdds:event:{id}.
     """
 
     type: Literal["marketRemoved"]
@@ -9783,7 +9893,7 @@ class WsPremiumMarketRemoved(TypedDict):
 
 class WsPremiumSelectionRemoved(TypedDict):
     """
-    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event (no market is a headline one today, so these come on premiumOdds:event:{id} only): a selection is no longer listed. Delete it from its market.
+    premiumOdds:event:{id}, and premiumOdds:live / premiumOdds:live:{sport} for a headline market of an in-play event: a selection is no longer listed. Delete it from its market.
     """
 
     type: Literal["selectionRemoved"]
@@ -9823,17 +9933,18 @@ class WsPremiumEventState(TypedDict):
     #: Scheduled start.
     startsAt: NotRequired[str | None]
     #: Our fixture this event is now linked to; null when a link is withdrawn (any sport: the event was
-    #: closed for the one its match runs under, or a boxing or MMA name link no longer matches).
+    #: closed for the one its match runs under, or a link made by the competitors’ names no longer
+    #: matches).
     fixtureId: NotRequired[int | None]
     #: With `fixtureId`: Present and true when this event’s home is our fixture’s away side and its away
-    #: our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21;
-    #: football and basketball events, since 2026-12-…
+    #: our home side (only when both sides’ names and the start say so for sure): read `home`, `away`,
+    #: scores, side-named selections and the columns…
     sidesSwapped: NotRequired[bool]
-    #: How much of the event’s market list we hold now (since 2026-12-21; see the event’s `coverage`).
+    #: How much of the event’s market list we hold now (see the event’s `coverage`).
     coverage: NotRequired[PremiumCoverage | None]
-    #: The event that stands for this match now (since 2026-12-22; see the event’s `replacedBy`), right
-    #: after the `eventRemoved` that says the same; null when that is taken back: the event is on its own
-    #: again, and its markets follow as `market` f…
+    #: The event that stands for this match now (see the event’s `replacedBy`), right after the
+    #: `eventRemoved` that says the same; null when that is taken back: the event is on its own again, and
+    #: its markets follow as `market` frames.
     replacedBy: NotRequired[int | None]
 
 
@@ -9853,7 +9964,7 @@ class WsPremiumEventAdded(TypedDict):
 
 class WsPremiumEventRemoved(TypedDict):
     """
-    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: the event left play (ended, or no longer listed). On the live channels drop it; on premiumOdds:event:{id} the channel stays open, and an `eventState` with the new `phase` usually follows. With `replacedBy` (since 2026-12-22, any sport) it is a pre-match event whose match is listed twice: sent once, a minute or so after the start; its markets are closed (`marketStatus`), and `premiumOdds:event:{replacedBy}` has the match. The live channels never held it, so there is nothing to drop on them.
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: the event left play (ended, or no longer listed), or left the lists before the match. On the live channels drop it; on premiumOdds:event:{id} the channel stays open, and an `eventState` with the new `phase` usually follows. With `replacedBy` (any sport) it is a pre-match event whose match is listed twice: sent once, a minute or so after the start; its markets are closed (`marketStatus`), and `premiumOdds:event:{replacedBy}` has the match. The live channels never held it, so there is nothing to drop on them. Also, on premiumOdds:event:{id} only, once for a pre-match event that leaves the lists with nothing on offer (see the event’s `marketCount`): no `eventState` follows, it keeps its `phase` prematch and still answers by id. Its next `market` frame, or an `eventState` with a later `startsAt`, means it is listed again.
     """
 
     type: Literal["eventRemoved"]
@@ -9865,16 +9976,16 @@ class WsPremiumEventRemoved(TypedDict):
     #: Our premium odds event id.
     eventId: int
     #: Ended, or no longer listed: by the source, or by us because the match runs under another event (then
-    #: with `replacedBy`).
+    #: with `replacedBy`) or has nothing on offer before the match.
     reason: Literal["ended", "removed"]
     #: Any sport: only on a pre-match event we closed because its match is listed twice and runs under
-    #: another event (since 2026-12-22): that event’s id.
+    #: another event: that event’s id.
     replacedBy: NotRequired[int]
 
 
 class WsPremiumEventStale(TypedDict):
     """
-    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport} (since 2026-12-19): an in-play event’s data stopped (`stale: true`) or comes again (`stale: false`), sent once on each change (an event may go stale again after another quiet spell). Set the event’s `stale` and `staleSince`. An event that leaves play while stale gets no `stale: false` (its `eventRemoved` ends it). Pre-match (since 2026-12-20, on premiumOdds:event:{id} only): the event’s prices went past their expected refresh (`stale: true`) or were refreshed (`stale: false`); a stale pre-match event that goes in play gets `stale: false` unless it is stale in play too. Markets’ own `stale` is not sent here: read it from REST. Prices are not changed and markets not suspended by it: they are the last ones the source showed.
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: an in-play event’s data stopped (`stale: true`) or comes again (`stale: false`), sent once on each change (an event may go stale again after another quiet spell). Set the event’s `stale` and `staleSince`. An event that leaves play while stale gets no `stale: false` (its `eventRemoved` ends it). Pre-match (on premiumOdds:event:{id} only): the event’s prices went past their expected refresh (`stale: true`) or were refreshed (`stale: false`), and when no event could be refreshed for about 10 minutes although refreshes were due, every pre-match event gets `stale: true`, and `stale: false` once its own prices are refreshed or, if it missed no refresh of its schedule, about 10 minutes after the source is back; a stale pre-match event that goes in play gets `stale: false` unless it is stale in play too. Markets’ own `stale` is not sent here: read it from REST. Prices are not changed and markets not suspended by it: they are the last ones the source showed.
     """
 
     type: Literal["eventStale"]
@@ -9896,7 +10007,7 @@ class WsPremiumEventStale(TypedDict):
 
 class WsPremiumEventUnlinked(TypedDict):
     """
-    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport} (since 2026-12-21): the event left our fixture `fixtureId`; it can come in any sport. A client holding premium odds by our fixture drops this event, its markets and its prices from that fixture: they do not belong to it. An `eventState` with the event’s new `fixtureId` (null when none) follows at once. The event itself stays: its channel, its markets and `GET /v2/premium-odds/events/{id}` go on as before.
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: the event left our fixture `fixtureId`; it can come in any sport. A client holding premium odds by our fixture drops this event, its markets and its prices from that fixture: they do not belong to it. An `eventState` with the event’s new `fixtureId` (null when none) follows at once. The event itself stays: its channel, its markets and `GET /v2/premium-odds/events/{id}` go on as before.
     """
 
     type: Literal["eventUnlinked"]
@@ -10384,8 +10495,15 @@ class WsPremiumPriceChangesItem(TypedDict):
 
 
 class ErrorError(TypedDict):
+    #: What a program branches on.
     code: str
+    #: What went wrong and what to do, for a person.
     message: str
+    #: Why, where one code has several causes: `source_removed` on the 404 `not_found` of a fixture the
+    #: source removed: do not keep polling it.
+    reason: NotRequired[str]
+    #: On a 429: seconds to wait before the next request, the same as the Retry-After header.
+    retryAfterSeconds: NotRequired[int]
 
 
 class ExportsListDataItemFilesItem(TypedDict):
@@ -10582,7 +10700,7 @@ TimelineBaseball = TypedDict(
         "kind": "str | None",
     },
 )
-"""Baseball detail of a timeline event (since 2026-11-27; pitch by pitch, no positions): the count, outs and bases after it, a runner’s move, the runs scored, the half inning."""
+"""Baseball detail of a timeline event (pitch by pitch, no positions): the count, outs and bases after it, a runner’s move, the runs scored, the half inning."""
 
 
 class SportsListMeta(TypedDict, total=False):
@@ -10590,6 +10708,7 @@ class SportsListMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class SportsListResponse(TypedDict):
@@ -10603,6 +10722,7 @@ class SportsCoverageMeta(TypedDict, total=False):
     """``meta`` of ``sports.coverage``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class SportsCoverageResponse(TypedDict):
@@ -10610,6 +10730,20 @@ class SportsCoverageResponse(TypedDict):
 
     data: Coverage
     meta: NotRequired[SportsCoverageMeta]
+
+
+class KeyGetMeta(TypedDict, total=False):
+    """``meta`` of ``key.get``."""
+
+    media: str | None
+    ignoredParams: list[str]
+
+
+class KeyGetResponse(TypedDict):
+    """The answer of ``key.get``: ``data`` and ``meta``."""
+
+    data: KeyInfo
+    meta: NotRequired[KeyGetMeta]
 
 
 class LivescoresListMeta(TypedDict, total=False):
@@ -10620,6 +10754,7 @@ class LivescoresListMeta(TypedDict, total=False):
     finished: int
     finishedCount: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LivescoresListResponse(TypedDict):
@@ -10636,6 +10771,7 @@ class LivescoresWireMeta(TypedDict, total=False):
     sport: str | None
     limit: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LivescoresWireResponse(TypedDict):
@@ -10658,12 +10794,15 @@ class FixturesListMeta(TypedDict, total=False):
     count: int
     leagueCount: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     nextCursor: str | None
     tz: str
     utcFrom: str
     utcTo: str
     complete: bool
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesListResponse(TypedDict):
@@ -10686,12 +10825,15 @@ class FixturesSummaryMeta(TypedDict, total=False):
     count: int
     leagueCount: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     nextCursor: str | None
     tz: str
     utcFrom: str
     utcTo: str
     complete: bool
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesSummaryResponse(TypedDict):
@@ -10708,6 +10850,7 @@ class FixturesTrendingMeta(TypedDict, total=False):
     sport: str | None
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesTrendingResponse(TypedDict):
@@ -10729,6 +10872,7 @@ class FixturesChangedMeta(TypedDict, total=False):
     historyFrom: str
     removed: list[RemovedFixture]
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesChangedResponse(TypedDict):
@@ -10742,6 +10886,7 @@ class FixturesCountsMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.counts``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesCountsResponse(TypedDict):
@@ -10755,6 +10900,7 @@ class FixturesGetMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesGetResponse(TypedDict):
@@ -10768,6 +10914,7 @@ class FixturesLineupsMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.lineups``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesLineupsResponse(TypedDict):
@@ -10781,6 +10928,7 @@ class FixturesStatisticsMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.statistics``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesStatisticsResponse(TypedDict):
@@ -10795,6 +10943,7 @@ class FixturesEventsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesEventsResponse(TypedDict):
@@ -10808,6 +10957,7 @@ class FixturesH2hMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.h2h``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesH2hResponse(TypedDict):
@@ -10821,6 +10971,7 @@ class FixturesManagersMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.managers``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesManagersResponse(TypedDict):
@@ -10836,6 +10987,7 @@ class FixturesH2hFixturesMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesH2hFixturesResponse(TypedDict):
@@ -10850,6 +11002,7 @@ class FixturesPlayByPlayMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesPlayByPlayResponse(TypedDict):
@@ -10864,6 +11017,7 @@ class FixturesDrivesMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesDrivesResponse(TypedDict):
@@ -10877,6 +11031,7 @@ class FixturesBestPlayersMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.bestPlayers``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesBestPlayersResponse(TypedDict):
@@ -10890,6 +11045,7 @@ class FixturesMomentumMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.momentum``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesMomentumResponse(TypedDict):
@@ -10903,6 +11059,7 @@ class FixturesWinProbabilityMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.winProbability``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesWinProbabilityResponse(TypedDict):
@@ -10916,6 +11073,7 @@ class FixturesWinProbabilitySourceMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.winProbabilitySource``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesWinProbabilitySourceResponse(TypedDict):
@@ -10932,6 +11090,7 @@ class FixturesShotmapMeta(TypedDict, total=False):
     team: str
     player: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesShotmapResponse(TypedDict):
@@ -10957,6 +11116,7 @@ class FixturesStandingsMeta(TypedDict, total=False):
     tieBreakRule: str | None
     scoreUnit: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesStandingsResponse(TypedDict):
@@ -10970,6 +11130,7 @@ class FixturesFormMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.form``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesFormResponse(TypedDict):
@@ -10983,6 +11144,7 @@ class FixturesTeamFormMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.teamForm``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesTeamFormResponse(TypedDict):
@@ -10996,6 +11158,7 @@ class FixturesStreaksMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.streaks``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesStreaksResponse(TypedDict):
@@ -11011,6 +11174,7 @@ class FixturesTeamHeatmapMeta(TypedDict, total=False):
     team: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesTeamHeatmapResponse(TypedDict):
@@ -11026,6 +11190,7 @@ class FixturesHeatmapMeta(TypedDict, total=False):
     playerId: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesHeatmapResponse(TypedDict):
@@ -11041,6 +11206,7 @@ class FixturesPlayerActionsMeta(TypedDict, total=False):
     playerId: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesPlayerActionsResponse(TypedDict):
@@ -11055,6 +11221,7 @@ class FixturesSeriesMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesSeriesResponse(TypedDict):
@@ -11068,6 +11235,7 @@ class FixturesAveragePositionsMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.averagePositions``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesAveragePositionsResponse(TypedDict):
@@ -11082,6 +11250,7 @@ class FixturesOddsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesOddsResponse(TypedDict):
@@ -11095,6 +11264,7 @@ class FixturesWinningOddsMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.winningOdds``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesWinningOddsResponse(TypedDict):
@@ -11109,6 +11279,7 @@ class FixturesStreakOddsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesStreakOddsResponse(TypedDict):
@@ -11122,6 +11293,7 @@ class FixturesPointsMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.points``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesPointsResponse(TypedDict):
@@ -11136,6 +11308,7 @@ class FixturesUmpiresMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesUmpiresResponse(TypedDict):
@@ -11150,6 +11323,7 @@ class FixturesWeatherMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesWeatherResponse(TypedDict):
@@ -11164,6 +11338,7 @@ class FixturesGamesMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesGamesResponse(TypedDict):
@@ -11178,6 +11353,7 @@ class FixturesGameLineupsMeta(TypedDict, total=False):
 
     gameId: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesGameLineupsResponse(TypedDict):
@@ -11192,6 +11368,7 @@ class FixturesGameBansMeta(TypedDict, total=False):
 
     gameId: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesGameBansResponse(TypedDict):
@@ -11206,6 +11383,7 @@ class FixturesGameStatisticsMeta(TypedDict, total=False):
 
     gameId: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesGameStatisticsResponse(TypedDict):
@@ -11220,6 +11398,7 @@ class FixturesGameRoundsMeta(TypedDict, total=False):
 
     gameId: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesGameRoundsResponse(TypedDict):
@@ -11233,6 +11412,7 @@ class FixturesScorecardMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.scorecard``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesScorecardResponse(TypedDict):
@@ -11248,6 +11428,7 @@ class FixturesPitchesMeta(TypedDict, total=False):
     atBatId: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesPitchesResponse(TypedDict):
@@ -11261,6 +11442,7 @@ class FixturesPlayerOfTheMatchMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.playerOfTheMatch``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesPlayerOfTheMatchResponse(TypedDict):
@@ -11275,6 +11457,7 @@ class FixturesPointSequenceMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesPointSequenceResponse(TypedDict):
@@ -11288,6 +11471,7 @@ class FixturesCurrentMeetingMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.currentMeeting``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesCurrentMeetingResponse(TypedDict):
@@ -11307,6 +11491,7 @@ class FixturesMainEventsMeta(TypedDict, total=False):
     utcFrom: str
     utcTo: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesMainEventsResponse(TypedDict):
@@ -11321,6 +11506,7 @@ class FixturesHighlightsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class FixturesHighlightsResponse(TypedDict):
@@ -11340,6 +11526,7 @@ class OddsListMeta(TypedDict, total=False):
     utcFrom: str
     utcTo: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class OddsListResponse(TypedDict):
@@ -11353,6 +11540,7 @@ class TrackingGetMeta(TypedDict, total=False):
     """``meta`` of ``tracking.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class TrackingGetResponse(TypedDict):
@@ -11369,6 +11557,7 @@ class TrackingBallMeta(TypedDict, total=False):
     hasNextPage: bool
     next: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class TrackingBallResponse(TypedDict):
@@ -11385,6 +11574,7 @@ class TrackingSpotsMeta(TypedDict, total=False):
     hasNextPage: bool
     next: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class TrackingSpotsResponse(TypedDict):
@@ -11401,6 +11591,7 @@ class TrackingRallyMeta(TypedDict, total=False):
     hasNextPage: bool
     next: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class TrackingRallyResponse(TypedDict):
@@ -11417,7 +11608,10 @@ class TrackingEventsMeta(TypedDict, total=False):
     count: int
     total: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TrackingEventsResponse(TypedDict):
@@ -11432,6 +11626,7 @@ class TrackingTimelineMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TrackingTimelineResponse(TypedDict):
@@ -11445,6 +11640,7 @@ class TeamsGetMeta(TypedDict, total=False):
     """``meta`` of ``teams.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsGetResponse(TypedDict):
@@ -11462,7 +11658,10 @@ class TeamsFixturesMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsFixturesResponse(TypedDict):
@@ -11478,6 +11677,7 @@ class TeamsSquadMeta(TypedDict, total=False):
     count: int
     supportStaff: list[SupportStaffMember]
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsSquadResponse(TypedDict):
@@ -11492,6 +11692,7 @@ class TeamsDepthChartMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsDepthChartResponse(TypedDict):
@@ -11508,6 +11709,7 @@ class TeamsTransfersMeta(TypedDict, total=False):
     departureCount: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsTransfersResponse(TypedDict):
@@ -11524,6 +11726,7 @@ class TeamsStatisticsMeta(TypedDict, total=False):
     season: int
     type: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsStatisticsResponse(TypedDict):
@@ -11540,6 +11743,7 @@ class TeamsStatisticRanksMeta(TypedDict, total=False):
     season: int
     type: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsStatisticRanksResponse(TypedDict):
@@ -11554,6 +11758,7 @@ class TeamsLeaguesMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsLeaguesResponse(TypedDict):
@@ -11569,6 +11774,7 @@ class TeamsTrophiesMeta(TypedDict, total=False):
     count: int
     totalCount: int | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsTrophiesResponse(TypedDict):
@@ -11585,6 +11791,7 @@ class TeamsPositionHistoryMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsPositionHistoryResponse(TypedDict):
@@ -11601,6 +11808,7 @@ class TeamsGoalDistributionMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsGoalDistributionResponse(TypedDict):
@@ -11616,6 +11824,7 @@ class TeamsYearStatisticsMeta(TypedDict, total=False):
     year: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsYearStatisticsResponse(TypedDict):
@@ -11630,6 +11839,7 @@ class TeamsGrandSlamsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsGrandSlamsResponse(TypedDict):
@@ -11645,6 +11855,7 @@ class TeamsRaceCareerMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsRaceCareerResponse(TypedDict):
@@ -11659,6 +11870,7 @@ class TeamsRaceSeasonsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsRaceSeasonsResponse(TypedDict):
@@ -11675,6 +11887,7 @@ class TeamsRacesMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsRacesResponse(TypedDict):
@@ -11689,6 +11902,7 @@ class TeamsStatisticsSeasonsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsStatisticsSeasonsResponse(TypedDict):
@@ -11703,6 +11917,7 @@ class TeamsTopPlayersSeasonsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsTopPlayersSeasonsResponse(TypedDict):
@@ -11717,6 +11932,7 @@ class TeamsStandingsSeasonsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsStandingsSeasonsResponse(TypedDict):
@@ -11731,6 +11947,7 @@ class TeamsRankingsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsRankingsResponse(TypedDict):
@@ -11750,7 +11967,10 @@ class TeamsTopPlayersMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsTopPlayersResponse(TypedDict):
@@ -11764,6 +11984,7 @@ class TeamsFeaturedFixtureMeta(TypedDict, total=False):
     """``meta`` of ``teams.featuredFixture``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsFeaturedFixtureResponse(TypedDict):
@@ -11778,6 +11999,7 @@ class TeamsVideosMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsVideosResponse(TypedDict):
@@ -11793,6 +12015,7 @@ class TeamsPerformanceMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsPerformanceResponse(TypedDict):
@@ -11807,6 +12030,7 @@ class TeamsFeaturedPlayersMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsFeaturedPlayersResponse(TypedDict):
@@ -11821,6 +12045,7 @@ class TeamsRecentLeaguesMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsRecentLeaguesResponse(TypedDict):
@@ -11834,6 +12059,7 @@ class TeamsCareerStatisticsMeta(TypedDict, total=False):
     """``meta`` of ``teams.careerStatistics``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class TeamsCareerStatisticsResponse(TypedDict):
@@ -11851,6 +12077,7 @@ class PlayersShotChartMeta(TypedDict, total=False):
     type: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersShotChartResponse(TypedDict):
@@ -11869,6 +12096,7 @@ class PlayersPitchesMeta(TypedDict, total=False):
     type: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersPitchesResponse(TypedDict):
@@ -11882,6 +12110,7 @@ class PlayersGetMeta(TypedDict, total=False):
     """``meta`` of ``players.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersGetResponse(TypedDict):
@@ -11897,6 +12126,7 @@ class PlayersTransfersMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersTransfersResponse(TypedDict):
@@ -11911,6 +12141,7 @@ class PlayersSeasonsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersSeasonsResponse(TypedDict):
@@ -11926,7 +12157,10 @@ class PlayersFixturesMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersFixturesResponse(TypedDict):
@@ -11948,6 +12182,7 @@ class PlayersStatisticsMeta(TypedDict, total=False):
     teamFixturesWithLineups: int
     partial: bool
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersStatisticsResponse(TypedDict):
@@ -11961,6 +12196,7 @@ class PlayersAttributesMeta(TypedDict, total=False):
     """``meta`` of ``players.attributes``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersAttributesResponse(TypedDict):
@@ -11974,6 +12210,7 @@ class PlayersCharacteristicsMeta(TypedDict, total=False):
     """``meta`` of ``players.characteristics``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersCharacteristicsResponse(TypedDict):
@@ -11988,6 +12225,7 @@ class PlayersNationalTeamMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersNationalTeamResponse(TypedDict):
@@ -12005,6 +12243,7 @@ class PlayersStatisticsRankingsMeta(TypedDict, total=False):
     type: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersStatisticsRankingsResponse(TypedDict):
@@ -12021,6 +12260,7 @@ class PlayersPenaltiesMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersPenaltiesResponse(TypedDict):
@@ -12037,6 +12277,7 @@ class PlayersHeatmapMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersHeatmapResponse(TypedDict):
@@ -12053,6 +12294,7 @@ class PlayersRatingsMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersRatingsResponse(TypedDict):
@@ -12068,6 +12310,7 @@ class PlayersCareerMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersCareerResponse(TypedDict):
@@ -12083,6 +12326,7 @@ class PlayersLastYearMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersLastYearResponse(TypedDict):
@@ -12097,6 +12341,7 @@ class PlayersVideosMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PlayersVideosResponse(TypedDict):
@@ -12113,6 +12358,7 @@ class LeaguesShootingZonesMeta(TypedDict, total=False):
     per: str
     type: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesShootingZonesResponse(TypedDict):
@@ -12126,6 +12372,7 @@ class LeaguesGetMeta(TypedDict, total=False):
     """``meta`` of ``leagues.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesGetResponse(TypedDict):
@@ -12140,6 +12387,7 @@ class LeaguesSeasonsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesSeasonsResponse(TypedDict):
@@ -12155,6 +12403,7 @@ class LeaguesCupTreesMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesCupTreesResponse(TypedDict):
@@ -12169,6 +12418,7 @@ class LeaguesSeasonMeta(TypedDict, total=False):
 
     season: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesSeasonResponse(TypedDict):
@@ -12191,6 +12441,7 @@ class LeaguesStandingsMeta(TypedDict, total=False):
     tieBreakRule: str | None
     scoreUnit: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesStandingsResponse(TypedDict):
@@ -12205,6 +12456,7 @@ class LeaguesRoundsMeta(TypedDict, total=False):
 
     season: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesRoundsResponse(TypedDict):
@@ -12225,8 +12477,11 @@ class LeaguesFixturesMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesFixturesResponse(TypedDict):
@@ -12246,7 +12501,10 @@ class LeaguesTopPlayersMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesTopPlayersResponse(TypedDict):
@@ -12264,6 +12522,7 @@ class LeaguesTopPerformancesMeta(TypedDict, total=False):
     category: str | None
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesTopPerformancesResponse(TypedDict):
@@ -12280,6 +12539,7 @@ class LeaguesDraftMeta(TypedDict, total=False):
     round: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesDraftResponse(TypedDict):
@@ -12294,6 +12554,7 @@ class LeaguesDraftInfoMeta(TypedDict, total=False):
 
     season: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesDraftInfoResponse(TypedDict):
@@ -12310,8 +12571,11 @@ class LeaguesTransfersMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesTransfersResponse(TypedDict):
@@ -12327,6 +12591,7 @@ class LeaguesOddsMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesOddsResponse(TypedDict):
@@ -12341,6 +12606,7 @@ class LeaguesSeasonChampionsMeta(TypedDict, total=False):
 
     season: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesSeasonChampionsResponse(TypedDict):
@@ -12356,6 +12622,7 @@ class LeaguesAwardsMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesAwardsResponse(TypedDict):
@@ -12371,6 +12638,7 @@ class LeaguesAwardTeamsMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesAwardTeamsResponse(TypedDict):
@@ -12385,6 +12653,7 @@ class LeaguesAwardTeamMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesAwardTeamResponse(TypedDict):
@@ -12400,6 +12669,7 @@ class LeaguesGroupsMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesGroupsResponse(TypedDict):
@@ -12416,6 +12686,7 @@ class LeaguesGroupFixturesMeta(TypedDict, total=False):
     group: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesGroupFixturesResponse(TypedDict):
@@ -12433,7 +12704,10 @@ class LeaguesVenueFixturesMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesVenueFixturesResponse(TypedDict):
@@ -12449,6 +12723,7 @@ class LeaguesInjuriesMeta(TypedDict, total=False):
     league: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesInjuriesResponse(TypedDict):
@@ -12465,6 +12740,7 @@ class LeaguesRecentPerformancesMeta(TypedDict, total=False):
     order: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesRecentPerformancesResponse(TypedDict):
@@ -12484,7 +12760,10 @@ class LeaguesTopTeamsMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesTopTeamsResponse(TypedDict):
@@ -12504,6 +12783,7 @@ class LeaguesListMeta(TypedDict, total=False):
     count: int
     complete: bool
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesListResponse(TypedDict):
@@ -12520,6 +12800,7 @@ class LeaguesPopularMeta(TypedDict, total=False):
     country: str | None
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesPopularResponse(TypedDict):
@@ -12535,6 +12816,7 @@ class LeaguesTeamOfTheWeekPeriodsMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesTeamOfTheWeekPeriodsResponse(TypedDict):
@@ -12551,6 +12833,7 @@ class LeaguesTeamOfTheWeekMeta(TypedDict, total=False):
     period: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesTeamOfTheWeekResponse(TypedDict):
@@ -12566,6 +12849,7 @@ class LeaguesVenuesMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesVenuesResponse(TypedDict):
@@ -12582,6 +12866,7 @@ class LeaguesCalendarMeta(TypedDict, total=False):
     count: int
     fixtureCount: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesCalendarResponse(TypedDict):
@@ -12597,6 +12882,7 @@ class LeaguesPlayerOfTheSeasonHistoryMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesPlayerOfTheSeasonHistoryResponse(TypedDict):
@@ -12611,6 +12897,7 @@ class LeaguesChampionsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesChampionsResponse(TypedDict):
@@ -12626,6 +12913,7 @@ class LeaguesTeamsMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesTeamsResponse(TypedDict):
@@ -12640,6 +12928,7 @@ class LeaguesFeaturedFixturesMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesFeaturedFixturesResponse(TypedDict):
@@ -12654,6 +12943,7 @@ class LeaguesPlayerOfTheSeasonMeta(TypedDict, total=False):
 
     season: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesPlayerOfTheSeasonResponse(TypedDict):
@@ -12669,6 +12959,7 @@ class LeaguesPlayerOfTheSeasonRaceMeta(TypedDict, total=False):
     season: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesPlayerOfTheSeasonRaceResponse(TypedDict):
@@ -12691,7 +12982,10 @@ class LeaguesPlayerStatisticsMeta(TypedDict, total=False):
     count: int
     pageCount: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class LeaguesPlayerStatisticsResponse(TypedDict):
@@ -12713,8 +13007,11 @@ class TransfersListMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class TransfersListResponse(TypedDict):
@@ -12730,6 +13027,7 @@ class RankingsListMeta(TypedDict, total=False):
     sport: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RankingsListResponse(TypedDict):
@@ -12746,6 +13044,7 @@ class RankingsGetMeta(TypedDict, total=False):
     updatedAt: str | None
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RankingsGetResponse(TypedDict):
@@ -12762,6 +13061,7 @@ class CategoriesListMeta(TypedDict, total=False):
     kind: SportKind
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class CategoriesListResponse(TypedDict):
@@ -12778,6 +13078,7 @@ class CategoriesCalendarMeta(TypedDict, total=False):
     month: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class CategoriesCalendarResponse(TypedDict):
@@ -12791,6 +13092,7 @@ class VenuesGetMeta(TypedDict, total=False):
     """``meta`` of ``venues.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class VenuesGetResponse(TypedDict):
@@ -12808,8 +13110,11 @@ class VenuesFixturesMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class VenuesFixturesResponse(TypedDict):
@@ -12824,6 +13129,7 @@ class RefereesGetMeta(TypedDict, total=False):
 
     competitionCount: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RefereesGetResponse(TypedDict):
@@ -12840,8 +13146,11 @@ class RefereesFixturesMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class RefereesFixturesResponse(TypedDict):
@@ -12855,6 +13164,7 @@ class AgenciesGetMeta(TypedDict, total=False):
     """``meta`` of ``agencies.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class AgenciesGetResponse(TypedDict):
@@ -12869,6 +13179,7 @@ class AgenciesPlayersMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class AgenciesPlayersResponse(TypedDict):
@@ -12884,6 +13195,7 @@ class AgenciesTransfersMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class AgenciesTransfersResponse(TypedDict):
@@ -12898,6 +13210,7 @@ class AgenciesContractsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class AgenciesContractsResponse(TypedDict):
@@ -12912,6 +13225,7 @@ class AgenciesSeasonStatsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class AgenciesSeasonStatsResponse(TypedDict):
@@ -12926,6 +13240,7 @@ class ManagersGetMeta(TypedDict, total=False):
 
     stintCount: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class ManagersGetResponse(TypedDict):
@@ -12942,8 +13257,11 @@ class ManagersFixturesMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class ManagersFixturesResponse(TypedDict):
@@ -12961,7 +13279,10 @@ class SearchQueryMeta(TypedDict, total=False):
     page: int
     count: int
     hasNextPage: bool
+    truncated: bool
+    hint: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class SearchQueryResponse(TypedDict):
@@ -12978,6 +13299,7 @@ class RacesCalendarMeta(TypedDict, total=False):
     month: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RacesCalendarResponse(TypedDict):
@@ -12994,10 +13316,13 @@ class RacesListMeta(TypedDict, total=False):
     sport: str
     count: int
     complete: bool
+    truncated: bool
+    hint: str
     tz: str
     utcFrom: str
     utcTo: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class RacesListResponse(TypedDict):
@@ -13011,6 +13336,7 @@ class RacesGetMeta(TypedDict, total=False):
     """``meta`` of ``races.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class RacesGetResponse(TypedDict):
@@ -13026,6 +13352,7 @@ class RacesSessionsMeta(TypedDict, total=False):
     race: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RacesSessionsResponse(TypedDict):
@@ -13042,6 +13369,7 @@ class RacesResultsMeta(TypedDict, total=False):
     session: int | None
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RacesResultsResponse(TypedDict):
@@ -13058,6 +13386,7 @@ class RacesLapsMeta(TypedDict, total=False):
     session: int | None
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RacesLapsResponse(TypedDict):
@@ -13072,6 +13401,7 @@ class RacesOddsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class RacesOddsResponse(TypedDict):
@@ -13087,6 +13417,7 @@ class SeriesListMeta(TypedDict, total=False):
     category: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class SeriesListResponse(TypedDict):
@@ -13100,6 +13431,7 @@ class SeriesGetMeta(TypedDict, total=False):
     """``meta`` of ``series.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class SeriesGetResponse(TypedDict):
@@ -13114,6 +13446,7 @@ class SeriesSeasonsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class SeriesSeasonsResponse(TypedDict):
@@ -13130,6 +13463,7 @@ class SeriesRacesMeta(TypedDict, total=False):
     count: int
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class SeriesRacesResponse(TypedDict):
@@ -13146,6 +13480,7 @@ class SeriesRaceStandingsMeta(TypedDict, total=False):
     type: str
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class SeriesRaceStandingsResponse(TypedDict):
@@ -13163,6 +13498,7 @@ class SeriesStandingsMeta(TypedDict, total=False):
     count: int
     figuresSource: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class SeriesStandingsResponse(TypedDict):
@@ -13179,6 +13515,7 @@ class SeriesOddsMeta(TypedDict, total=False):
     team: int
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class SeriesOddsResponse(TypedDict):
@@ -13193,6 +13530,7 @@ class ExportsListMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class ExportsListResponse(TypedDict):
@@ -13206,6 +13544,7 @@ class ExportsCreateMeta(TypedDict, total=False):
     """``meta`` of ``exports.create``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class ExportsCreateResponse(TypedDict):
@@ -13219,6 +13558,7 @@ class ExportsGetMeta(TypedDict, total=False):
     """``meta`` of ``exports.get``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class ExportsGetResponse(TypedDict):
@@ -13232,6 +13572,7 @@ class PremiumSportsMeta(TypedDict, total=False):
     """``meta`` of ``premium.sports``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumSportsResponse(TypedDict):
@@ -13248,6 +13589,7 @@ class PremiumCompetitionsMeta(TypedDict, total=False):
     count: int
     nextCursor: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumCompetitionsResponse(TypedDict):
@@ -13261,6 +13603,7 @@ class PremiumCompetitionMeta(TypedDict, total=False):
     """``meta`` of ``premium.competition``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumCompetitionResponse(TypedDict):
@@ -13278,6 +13621,7 @@ class PremiumEventsMeta(TypedDict, total=False):
     nextCursor: str | None
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumEventsResponse(TypedDict):
@@ -13292,6 +13636,7 @@ class PremiumLiveEventsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumLiveEventsResponse(TypedDict):
@@ -13305,6 +13650,7 @@ class PremiumEventMeta(TypedDict, total=False):
     """``meta`` of ``premium.event``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumEventResponse(TypedDict):
@@ -13318,6 +13664,7 @@ class PremiumEventMarketsMeta(TypedDict, total=False):
     """``meta`` of ``premium.eventMarkets``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumEventMarketsResponse(TypedDict):
@@ -13331,6 +13678,7 @@ class PremiumEventMarketMeta(TypedDict, total=False):
     """``meta`` of ``premium.eventMarket``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumEventMarketResponse(TypedDict):
@@ -13348,6 +13696,7 @@ class PremiumEventHistoryMeta(TypedDict, total=False):
     nextCursor: str | None
     archivedBefore: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumEventHistoryResponse(TypedDict):
@@ -13361,6 +13710,7 @@ class PremiumEventResultMeta(TypedDict, total=False):
     """``meta`` of ``premium.eventResult``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumEventResultResponse(TypedDict):
@@ -13374,6 +13724,7 @@ class PremiumFixtureMarketsMeta(TypedDict, total=False):
     """``meta`` of ``premium.fixtureMarkets``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumFixtureMarketsResponse(TypedDict):
@@ -13387,6 +13738,7 @@ class PremiumMarketTypesMeta(TypedDict, total=False):
     """``meta`` of ``premium.marketTypes``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumMarketTypesResponse(TypedDict):
@@ -13403,6 +13755,7 @@ class PremiumResultsMeta(TypedDict, total=False):
     count: int
     nextCursor: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumResultsResponse(TypedDict):
@@ -13420,6 +13773,7 @@ class PremiumOutrightsMeta(TypedDict, total=False):
     nextCursor: str | None
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumOutrightsResponse(TypedDict):
@@ -13433,6 +13787,7 @@ class PremiumOutrightMeta(TypedDict, total=False):
     """``meta`` of ``premium.outright``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumOutrightResponse(TypedDict):
@@ -13447,6 +13802,7 @@ class PremiumRacingMeetingsMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumRacingMeetingsResponse(TypedDict):
@@ -13460,6 +13816,7 @@ class PremiumRacingMeetingMeta(TypedDict, total=False):
     """``meta`` of ``premium.racingMeeting``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumRacingMeetingResponse(TypedDict):
@@ -13474,6 +13831,7 @@ class PremiumNextRacesMeta(TypedDict, total=False):
 
     count: int
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumNextRacesResponse(TypedDict):
@@ -13487,6 +13845,7 @@ class PremiumRaceMeta(TypedDict, total=False):
     """``meta`` of ``premium.race``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumRaceResponse(TypedDict):
@@ -13500,6 +13859,7 @@ class PremiumRaceResultMeta(TypedDict, total=False):
     """``meta`` of ``premium.raceResult``."""
 
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumRaceResultResponse(TypedDict):
@@ -13516,6 +13876,7 @@ class PremiumRaceResultsMeta(TypedDict, total=False):
     count: int
     nextCursor: str | None
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumRaceResultsResponse(TypedDict):
@@ -13533,6 +13894,7 @@ class PremiumAntepostMeta(TypedDict, total=False):
     nextCursor: str | None
     historyFrom: str
     media: str | None
+    ignoredParams: list[str]
 
 
 class PremiumAntepostResponse(TypedDict):

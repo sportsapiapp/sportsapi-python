@@ -10,7 +10,7 @@ pip install sportsapi
 uv add sportsapi
 ```
 
-From source: `pip install "git+https://github.com/sportsapiapp/sportsapi-python@v2.12.0"` (drop the
+From source: `pip install "git+https://github.com/sportsapiapp/sportsapi-python@v2.13.0"` (drop the
 tag for the latest `main`).
 
 Python ≥ 3.10. Dependencies: `httpx`, `websockets`, `typing-extensions`. Get an API key at
@@ -21,7 +21,7 @@ Python ≥ 3.10. Dependencies: `httpx`, `websockets`, `typing-extensions`. Get a
 ```python
 from sportsapi import SportsAPI
 
-client = SportsAPI()  # reads SPORTSAPI_API_KEY (or SportsAPI(api_key="sk_live_…"))
+client = SportsAPI()  # reads SPORTSAPI_API_KEY, or SportsAPI(api_key=…)
 
 live = client.livescores.list(sport="football")
 for fixture in live["data"]:
@@ -33,13 +33,13 @@ for fixture in live["data"]:
         fixture["away"]["name"],
     )
 
-# Brighton v Crystal Palace, Premier League 2026/27; ids are SportsAPI's own
-lineups = client.fixtures.lineups(211521)["data"]
-events = client.fixtures.events(211521)["data"]
-# the Premier League (195828), season 26/27 (200386): find ids with search and leagues.seasons
-table = client.leagues.standings(195828, season=200386)["data"]
-seasons = client.leagues.seasons(195828)["data"]
-hits = client.search.query(q="arsenal", type="team")["data"]
+# the Premier League (find ids with client.search.query(q="premier league")):
+# its newest season, the table and the latest match
+season = client.leagues.seasons(195828)["data"][0]["id"]
+table = client.leagues.standings(195828, season=season)["data"]
+recent = client.leagues.fixtures(195828, season=season, type="recent")["data"]
+lineups = client.fixtures.lineups(recent[0]["id"])["data"]
+print(table[0]["team"]["name"], lineups["confirmed"])
 ```
 
 Every method returns the API's envelope — `{"data": …, "meta": {…}}` — typed per operation.
@@ -80,6 +80,9 @@ for page in client.teams.fixtures_pages(3758, type="recent", max_pages=3):  # Ar
 async for page in aclient.leagues.player_statistics_pages(195828, season=200386):
     ...
 ```
+
+If the last page has `meta["truncated"]`, the list may go on past the last page the API serves, and
+`meta["hint"]` says how to reach the rest.
 
 ### Errors and retries
 
@@ -161,8 +164,8 @@ key in `timeline` and `trackingStatus` applied (`merge_tracking`).
 The stream mints a single-use ticket (`POST /v2/stream/ticket` — your key never goes into a
 WebSocket URL), subscribes, and keeps every channel's state current: snapshots, `fixture`
 frames and deltas merged (`merge_patch`), fixtures leaving list channels when they finish. It
-tracks each channel's `seq`, asks for a `resync` on a gap, and reconnects by itself with a
-fresh ticket and `lastSeq` (the server replays what was missed). It ends with `StreamError`
+tracks each channel's `seq`, asks for a `resync` on a gap (the state is right again; the lost
+frames themselves do not come), and reconnects by itself with a fresh ticket and `lastSeq` (the server replays what was missed). It ends with `StreamError`
 only when the server closed it for a policy reason (key revoked, plan changed). `subscribe()`,
 `unsubscribe()` and `close()` work while it runs; `async for frame in aclient.stream([...])`
 is the asyncio form. Every frame is a typed `WsFrame` — narrow it on `frame["type"]`.

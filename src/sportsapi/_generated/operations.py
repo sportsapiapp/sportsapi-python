@@ -4,6 +4,7 @@
 OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("sports.list", "GET", "/v2/sports"),
     ("sports.coverage", "GET", "/v2/coverage"),
+    ("key.get", "GET", "/v2/key"),
     ("livescores.list", "GET", "/v2/livescores"),
     ("livescores.wire", "GET", "/v2/livescores/wire"),
     ("fixtures.list", "GET", "/v2/fixtures"),
@@ -197,4 +198,4 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("premium.raceResults", "GET", "/v2/premium-odds/racing/results"),
     ("premium.antepost", "GET", "/v2/premium-odds/racing/antepost"),
 )
-"""``(operationId, method, path)``; contract version 2026-12-24."""
+"""``(operationId, method, path)``; contract version 2026-12-25."""

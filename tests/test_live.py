@@ -1,4 +1,7 @@
-"""Production smoke test: ``SPORTSAPI_API_KEY=sk_live_… uv run pytest -m live``. Skipped without a key."""
+"""Production smoke test, skipped without a key.
+
+``TESTS_MAY_REACH_HOSTS=api.sportsapi.app SPORTSAPI_API_KEY=sk_live_… uv run pytest -m live``
+"""
 
 from __future__ import annotations
 
