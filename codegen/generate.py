@@ -65,6 +65,12 @@ ABBREVIATIONS = ("e.g.", "i.e.", "vs.", "etc.", "incl.", "approx.", "St.", "No."
 """A period ending one of these does not end a sentence (``(e.g. "ARS")`` stays whole)."""
 
 
+def ended_note(summary: str) -> str:
+    """What a resource says when its operations' product has ended, else nothing."""
+    m = re.search(r"\bended on (\d{1,2} \w+ \d{4})", summary)
+    return f" (ended {m[1]})" if m else ""
+
+
 def first_sentence(text: str, limit: int = 240) -> str:
     text = " ".join(text.split())
     out = text
@@ -264,8 +270,9 @@ def generate(spec: Schema) -> dict[str, str]:
     for tag, ops in tags.items():
         sync_lines = [f"\n\nclass {pascal(tag)}Resource(SyncResource):\n"]
         async_lines = [f"\n\nclass Async{pascal(tag)}Resource(AsyncResource):\n"]
-        sync_lines.append(docstring(f"``{tag}`` operations.", "    "))
-        async_lines.append(docstring(f"``{tag}`` operations (async).", "    "))
+        ended = ended_note(ops[0][2]["summary"])
+        sync_lines.append(docstring(f"``{tag}`` operations{ended}.", "    "))
+        async_lines.append(docstring(f"``{tag}`` operations (async){ended}.", "    "))
         for path, method, op in ops:
             op_id: str = op["operationId"]
             action = op_id.split(".", 1)[1]

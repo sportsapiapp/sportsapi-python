@@ -132,6 +132,8 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("leagues.popular", "GET", "/v2/leagues/popular"),
     ("leagues.teamOfTheWeekPeriods", "GET", "/v2/leagues/{id}/team-of-the-week/periods"),
     ("leagues.teamOfTheWeek", "GET", "/v2/leagues/{id}/team-of-the-week"),
+    ("leagues.weeklyPerformerRounds", "GET", "/v2/leagues/{id}/weekly-performers/rounds"),
+    ("leagues.weeklyPerformers", "GET", "/v2/leagues/{id}/weekly-performers"),
     ("leagues.venues", "GET", "/v2/leagues/{id}/venues"),
     ("leagues.calendar", "GET", "/v2/leagues/{id}/calendar"),
     ("leagues.playerOfTheSeasonHistory", "GET", "/v2/leagues/{id}/player-of-the-season/history"),
@@ -198,4 +200,4 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("premium.raceResults", "GET", "/v2/premium-odds/racing/results"),
     ("premium.antepost", "GET", "/v2/premium-odds/racing/antepost"),
 )
-"""``(operationId, method, path)``; contract version 2026-12-25."""
+"""``(operationId, method, path)``; contract version 2026-12-27."""

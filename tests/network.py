@@ -40,6 +40,9 @@ def _refuse(target: str) -> NetworkRefusedError:
 
 
 def _check(address: Any) -> None:
+    # The machine's services (D-Bus, Docker, an ssh agent) listen on sockets there.
+    if isinstance(address, (str, bytes)) and os.fsdecode(address).startswith(("/run/", "/var/run/")):
+        raise _refuse(f"unix {os.fsdecode(address)}")
     if isinstance(address, tuple):
         host = str(address[0])
         if not (_is_loopback(host) or _allowed(host) or host in _allowed_ips):

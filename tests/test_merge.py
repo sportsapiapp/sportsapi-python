@@ -23,6 +23,12 @@ def test_null_in_periods_and_tie_breaks_deletes() -> None:
     assert held["awayScore"] == {"periods": {"period1": 3}, "tieBreaks": {}}
 
 
+def test_null_in_innings_deletes_when_the_sides_change() -> None:
+    held: dict[str, Any] = {"home": {"id": 1}, "homeScore": {"innings": {"inning1": {"runs": 9}}}}
+    merge_patch(held, {"home": {"id": 2}, "homeScore": {"innings": {"inning1": None}}})
+    assert held == {"home": {"id": 2}, "homeScore": {"innings": {}}}
+
+
 def test_null_elsewhere_sets_null() -> None:
     held: dict[str, Any] = {"clock": {"periodStartedAt": "x"}, "winner": None}
     merge_patch(held, {"clock": None, "winner": "away"})
@@ -36,6 +42,17 @@ def test_lists_replace_and_new_maps_drop_nulls() -> None:
     assert held == {"tags": [3], "homeScore": {"periods": {"period1": 1}}}
     patch["tags"].append(4)
     assert held["tags"] == [3]  # copied, not shared
+
+
+def test_merge_odds_takes_the_stale_mark() -> None:
+    held = {"updatedAt": "t0", "markets": [{"key": "a"}], "stale": False, "staleSince": None}
+    empty = {"updatedAt": "t0", "markets": [], "removed": []}
+    merge_odds(held, {**empty, "stale": True, "staleSince": "t0"})
+    assert held == {"updatedAt": "t0", "markets": [{"key": "a"}], "stale": True, "staleSince": "t0"}
+    merge_odds(held, empty)
+    assert held["stale"] is True
+    merge_odds(held, {**empty, "stale": False, "staleSince": None})
+    assert (held["stale"], held["staleSince"]) == (False, None)
 
 
 def test_merge_odds_by_market_key() -> None:

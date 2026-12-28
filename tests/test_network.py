@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import os
 import socket
+import subprocess
 
 import httpx
 import pytest
 
 from sportsapi import APIConnectionError, SportsAPI
 
-from . import network
+from . import network, wall
 
 
 def _taken() -> list[str]:
@@ -36,3 +38,20 @@ def test_a_client_that_forgot_its_mock_is_refused() -> None:
 def test_loopback_goes_through() -> None:
     with socket.create_server(("127.0.0.1", 0)) as server, socket.create_connection(server.getsockname()[:2]):
         assert _taken() == []
+
+
+@pytest.mark.skipif(
+    not wall.BWRAP.exists() or bool(os.environ.get(network.ALLOW_ENV)), reason="needs bubblewrap"
+)
+def test_what_a_test_starts_has_no_way_out() -> None:
+    assert wall.stands()
+    ways_out = (
+        "exec 3<>/dev/tcp/192.0.2.1/80",
+        "git ls-remote http://192.0.2.1/x.git",
+        "systemd-run --user --pipe true",
+    )
+    for command in ways_out:
+        assert subprocess.run(["bash", "-c", command], capture_output=True, timeout=30).returncode != 0, (
+            command
+        )
+    assert os.listdir("/run") == []

@@ -102,6 +102,8 @@ from .types import (
     LeaguesTransfersResponse,
     LeaguesVenueFixturesResponse,
     LeaguesVenuesResponse,
+    LeaguesWeeklyPerformerRoundsResponse,
+    LeaguesWeeklyPerformersResponse,
     LivescoresListResponse,
     LivescoresWireResponse,
     ManagersFixturesResponse,
@@ -387,7 +389,8 @@ class LivescoresResource(SyncResource):
             since: Only moments after this instant (ISO 8601), e.g. the newest one you hold.
             before: Only moments before this instant (ISO 8601): the next page of an older read
             (pass the oldest `at` you got).
-            limit: Moments to return. API default: ``30``.
+            limit: Moments to return; moments of the oldest one’s instant come on top, so paging
+            with `before` skips none. API default: ``30``.
 
         ``GET /v2/livescores/wire`` (``livescores.wire``)
         """
@@ -504,7 +507,8 @@ class AsyncLivescoresResource(AsyncResource):
             since: Only moments after this instant (ISO 8601), e.g. the newest one you hold.
             before: Only moments before this instant (ISO 8601): the next page of an older read
             (pass the oldest `at` you got).
-            limit: Moments to return. API default: ``30``.
+            limit: Moments to return; moments of the oldest one’s instant come on top, so paging
+            with `before` skips none. API default: ``30``.
 
         ``GET /v2/livescores/wire`` (``livescores.wire``)
         """
@@ -2916,13 +2920,15 @@ class TrackingResource(SyncResource):
 
     def get(self, id: int) -> TrackingGetResponse:
         """
-        What tracking data a fixture has — football (live ball track, post-match events with
-        positions and passes), tennis (live ball track and tracked events, every serve and point),
-        basketball (post-match events, shot locations), ice hockey (the match timeline) — with its
-        coordinate frame, whether the match is over and its post-match data read, and the counts.
-        404 no_data for a fixture the source does not track or has recorded nothing of yet.
-        startedAt is the fixture’s start. Live: the tracking:{id} WebSocket channel. History starts
-        on 7 November 2026. Enterprise plan only.
+        What tracking data a fixture has — football (live ball track; live events: the flow of play,
+        set pieces and shots, mostly with their positions, goals, cards and substitutions without,
+        and in some competitions passes with theirs; the read after the match can add to and correct
+        the events), tennis (live ball track and tracked events, every serve and point), basketball
+        (post-match events, shot locations), ice hockey (the match timeline) — with its coordinate
+        frame, whether the match is over and its post-match data read, and the counts. 404 no_data
+        for a fixture the source does not track or has recorded nothing of yet. startedAt is the
+        fixture’s start. Live: the tracking:{id} WebSocket channel. History starts on 7 November
+        2026. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -2982,14 +2988,16 @@ class TrackingResource(SyncResource):
         """
         Table tennis: the rally events — each serve, bounce of the ball on the table, net, let and
         rally end, with both players’ positions — oldest first, on the table’s frame with home at x
-        = 0 in every game: a page of events after `since`; the next page: since = meta.next. About
-        one a second in play on the matches whose tracker draws the rally. Empty for a fixture
-        without them. Enterprise plan only.
+        = 0 in every game: a page of events after `since`; the next page: since = meta.next. A page
+        holds `limit` events and the rest of the last one’s instant, so it can be a few longer than
+        `limit`: events can share an instant. About one a second in play on the matches whose
+        tracker draws the rally. Empty for a fixture without them. Enterprise plan only.
 
         Args:
             id: Our numeric id.
             since: Only events after this instant (ISO-8601, any offset; exclusive).
-            limit: Events per page. API default: ``5000``.
+            limit: Events per page; events of the last one’s instant come on top. API default:
+            ``5000``.
 
         ``GET /v2/fixtures/{id}/tracking/rally`` (``tracking.rally``)
         """
@@ -3076,13 +3084,15 @@ class AsyncTrackingResource(AsyncResource):
 
     async def get(self, id: int) -> TrackingGetResponse:
         """
-        What tracking data a fixture has — football (live ball track, post-match events with
-        positions and passes), tennis (live ball track and tracked events, every serve and point),
-        basketball (post-match events, shot locations), ice hockey (the match timeline) — with its
-        coordinate frame, whether the match is over and its post-match data read, and the counts.
-        404 no_data for a fixture the source does not track or has recorded nothing of yet.
-        startedAt is the fixture’s start. Live: the tracking:{id} WebSocket channel. History starts
-        on 7 November 2026. Enterprise plan only.
+        What tracking data a fixture has — football (live ball track; live events: the flow of play,
+        set pieces and shots, mostly with their positions, goals, cards and substitutions without,
+        and in some competitions passes with theirs; the read after the match can add to and correct
+        the events), tennis (live ball track and tracked events, every serve and point), basketball
+        (post-match events, shot locations), ice hockey (the match timeline) — with its coordinate
+        frame, whether the match is over and its post-match data read, and the counts. 404 no_data
+        for a fixture the source does not track or has recorded nothing of yet. startedAt is the
+        fixture’s start. Live: the tracking:{id} WebSocket channel. History starts on 7 November
+        2026. Enterprise plan only.
 
         Args:
             id: Our numeric id.
@@ -3149,14 +3159,16 @@ class AsyncTrackingResource(AsyncResource):
         """
         Table tennis: the rally events — each serve, bounce of the ball on the table, net, let and
         rally end, with both players’ positions — oldest first, on the table’s frame with home at x
-        = 0 in every game: a page of events after `since`; the next page: since = meta.next. About
-        one a second in play on the matches whose tracker draws the rally. Empty for a fixture
-        without them. Enterprise plan only.
+        = 0 in every game: a page of events after `since`; the next page: since = meta.next. A page
+        holds `limit` events and the rest of the last one’s instant, so it can be a few longer than
+        `limit`: events can share an instant. About one a second in play on the matches whose
+        tracker draws the rally. Empty for a fixture without them. Enterprise plan only.
 
         Args:
             id: Our numeric id.
             since: Only events after this instant (ISO-8601, any offset; exclusive).
-            limit: Events per page. API default: ``5000``.
+            limit: Events per page; events of the last one’s instant come on top. API default:
+            ``5000``.
 
         ``GET /v2/fixtures/{id}/tracking/rally`` (``tracking.rally``)
         """
@@ -5209,7 +5221,7 @@ class LeaguesResource(SyncResource):
         self,
         id: int,
         *,
-        season: int,
+        season: int | None = None,
         round: int | None = None,
         slug: str | None = None,
         prefix: str | None = None,
@@ -5218,11 +5230,13 @@ class LeaguesResource(SyncResource):
     ) -> LeaguesFixturesResponse:
         """
         A season’s fixtures, either one round (round) or a page of its recent or upcoming fixtures
-        (type + page) — exactly one of round and type. A round, as the source lists it: a knockout
-        match with a side not decided yet is not listed (see /v2/leagues/{id}/cup-trees); a round
-        with no fixture listed is an empty list. type: upcoming = not started (or postponed to a
-        date ahead), soonest first; recent = in play, finished or called off, newest first; recent
-        pages are cut to the plan’s history (meta.historyFrom).
+        (type + page) — exactly one of round and type. A league that has no season (its
+        /v2/leagues/{id}/seasons lists none) takes type without season: the recent or upcoming
+        fixtures of the league. A round, as the source lists it: a knockout match with a side not
+        decided yet is not listed (see /v2/leagues/{id}/cup-trees); a round with no fixture listed
+        is an empty list. type: upcoming = not started (or postponed to a date ahead), soonest
+        first; recent = in play, finished or called off, newest first; recent pages are cut to the
+        plan’s history (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -5230,9 +5244,9 @@ class LeaguesResource(SyncResource):
             round: Round number from /rounds.
             slug: Round slug from /rounds (with round).
             prefix: Round prefix from /rounds (with round and slug).
-            type: recent | upcoming: a page of the season’s fixtures instead of a round.
-            page: With type: page 0–5999, past the end of the longest season; a page after the
-            season’s last one is an empty list. API default: ``0``.
+            type: recent | upcoming: a page of the fixtures instead of a round.
+            page: With type: page 0–5999, past the end of the longest season; a page after the last
+            one is an empty list. API default: ``0``.
 
         ``GET /v2/leagues/{id}/fixtures`` (``leagues.fixtures``)
         """
@@ -5256,7 +5270,7 @@ class LeaguesResource(SyncResource):
         self,
         id: int,
         *,
-        season: int,
+        season: int | None = None,
         round: int | None = None,
         slug: str | None = None,
         prefix: str | None = None,
@@ -5467,7 +5481,8 @@ class LeaguesResource(SyncResource):
     def season_champions(self, id: int, *, season: int) -> LeaguesSeasonChampionsResponse:
         """
         A season’s champion and runner-up with the finals series score (`seriesWins`: 4 and 1 is a
-        4–1 final), and the finals MVP (the NBA). Every field null before the season is decided.
+        4–1 final), and the finals MVP (the NBA). Until a season is decided, and in leagues other
+        than the NBA, the answer has null fields and an empty conferenceChampions.
 
         Args:
             id: Our numeric id.
@@ -5849,6 +5864,50 @@ class LeaguesResource(SyncResource):
                 "GET",
                 f"/v2/leagues/{path_segment(id)}/team-of-the-week",
                 query={"season": season, "period": period},
+            ),
+        )
+
+    def weekly_performer_rounds(self, id: int, *, season: int) -> LeaguesWeeklyPerformerRoundsResponse:
+        """
+        The rounds of a season that have weekly performers, newest first (NFL, the current season).
+        Empty when there are none. Season-gated by plan.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/leagues/{id}/seasons.
+
+        ``GET /v2/leagues/{id}/weekly-performers/rounds`` (``leagues.weeklyPerformerRounds``)
+        """
+        return cast(
+            "LeaguesWeeklyPerformerRoundsResponse",
+            self._client._request(
+                "GET", f"/v2/leagues/{path_segment(id)}/weekly-performers/rounds", query={"season": season}
+            ),
+        )
+
+    def weekly_performers(
+        self, id: int, *, season: int, round: int | None = None, slug: str | None = None
+    ) -> LeaguesWeeklyPerformersResponse:
+        """
+        The best players of a round, one list per statistic (NFL: passing, rushing and receiving
+        yards, touchdowns, sacks, tackles), each with the match and the figures behind it. Without
+        round: the current one. 404 no_data when the season has none. Pro, Business and Enterprise
+        plans only.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/leagues/{id}/seasons.
+            round: A round number from /weekly-performers/rounds (absent: the current round).
+            slug: The round’s slug from /weekly-performers/rounds, when it has one (with round).
+
+        ``GET /v2/leagues/{id}/weekly-performers`` (``leagues.weeklyPerformers``)
+        """
+        return cast(
+            "LeaguesWeeklyPerformersResponse",
+            self._client._request(
+                "GET",
+                f"/v2/leagues/{path_segment(id)}/weekly-performers",
+                query={"season": season, "round": round, "slug": slug},
             ),
         )
 
@@ -6374,7 +6433,7 @@ class AsyncLeaguesResource(AsyncResource):
         self,
         id: int,
         *,
-        season: int,
+        season: int | None = None,
         round: int | None = None,
         slug: str | None = None,
         prefix: str | None = None,
@@ -6383,11 +6442,13 @@ class AsyncLeaguesResource(AsyncResource):
     ) -> LeaguesFixturesResponse:
         """
         A season’s fixtures, either one round (round) or a page of its recent or upcoming fixtures
-        (type + page) — exactly one of round and type. A round, as the source lists it: a knockout
-        match with a side not decided yet is not listed (see /v2/leagues/{id}/cup-trees); a round
-        with no fixture listed is an empty list. type: upcoming = not started (or postponed to a
-        date ahead), soonest first; recent = in play, finished or called off, newest first; recent
-        pages are cut to the plan’s history (meta.historyFrom).
+        (type + page) — exactly one of round and type. A league that has no season (its
+        /v2/leagues/{id}/seasons lists none) takes type without season: the recent or upcoming
+        fixtures of the league. A round, as the source lists it: a knockout match with a side not
+        decided yet is not listed (see /v2/leagues/{id}/cup-trees); a round with no fixture listed
+        is an empty list. type: upcoming = not started (or postponed to a date ahead), soonest
+        first; recent = in play, finished or called off, newest first; recent pages are cut to the
+        plan’s history (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -6395,9 +6456,9 @@ class AsyncLeaguesResource(AsyncResource):
             round: Round number from /rounds.
             slug: Round slug from /rounds (with round).
             prefix: Round prefix from /rounds (with round and slug).
-            type: recent | upcoming: a page of the season’s fixtures instead of a round.
-            page: With type: page 0–5999, past the end of the longest season; a page after the
-            season’s last one is an empty list. API default: ``0``.
+            type: recent | upcoming: a page of the fixtures instead of a round.
+            page: With type: page 0–5999, past the end of the longest season; a page after the last
+            one is an empty list. API default: ``0``.
 
         ``GET /v2/leagues/{id}/fixtures`` (``leagues.fixtures``)
         """
@@ -6421,7 +6482,7 @@ class AsyncLeaguesResource(AsyncResource):
         self,
         id: int,
         *,
-        season: int,
+        season: int | None = None,
         round: int | None = None,
         slug: str | None = None,
         prefix: str | None = None,
@@ -6636,7 +6697,8 @@ class AsyncLeaguesResource(AsyncResource):
     async def season_champions(self, id: int, *, season: int) -> LeaguesSeasonChampionsResponse:
         """
         A season’s champion and runner-up with the finals series score (`seriesWins`: 4 and 1 is a
-        4–1 final), and the finals MVP (the NBA). Every field null before the season is decided.
+        4–1 final), and the finals MVP (the NBA). Until a season is decided, and in leagues other
+        than the NBA, the answer has null fields and an empty conferenceChampions.
 
         Args:
             id: Our numeric id.
@@ -7024,6 +7086,50 @@ class AsyncLeaguesResource(AsyncResource):
                 "GET",
                 f"/v2/leagues/{path_segment(id)}/team-of-the-week",
                 query={"season": season, "period": period},
+            ),
+        )
+
+    async def weekly_performer_rounds(self, id: int, *, season: int) -> LeaguesWeeklyPerformerRoundsResponse:
+        """
+        The rounds of a season that have weekly performers, newest first (NFL, the current season).
+        Empty when there are none. Season-gated by plan.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/leagues/{id}/seasons.
+
+        ``GET /v2/leagues/{id}/weekly-performers/rounds`` (``leagues.weeklyPerformerRounds``)
+        """
+        return cast(
+            "LeaguesWeeklyPerformerRoundsResponse",
+            await self._client._arequest(
+                "GET", f"/v2/leagues/{path_segment(id)}/weekly-performers/rounds", query={"season": season}
+            ),
+        )
+
+    async def weekly_performers(
+        self, id: int, *, season: int, round: int | None = None, slug: str | None = None
+    ) -> LeaguesWeeklyPerformersResponse:
+        """
+        The best players of a round, one list per statistic (NFL: passing, rushing and receiving
+        yards, touchdowns, sacks, tackles), each with the match and the figures behind it. Without
+        round: the current one. 404 no_data when the season has none. Pro, Business and Enterprise
+        plans only.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/leagues/{id}/seasons.
+            round: A round number from /weekly-performers/rounds (absent: the current round).
+            slug: The round’s slug from /weekly-performers/rounds, when it has one (with round).
+
+        ``GET /v2/leagues/{id}/weekly-performers`` (``leagues.weeklyPerformers``)
+        """
+        return cast(
+            "LeaguesWeeklyPerformersResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/leagues/{path_segment(id)}/weekly-performers",
+                query={"season": season, "round": round, "slug": slug},
             ),
         )
 
@@ -8720,12 +8826,13 @@ class RacesResource(SyncResource):
 
     def results(self, id: int, *, session: int | None = None) -> RacesResultsResponse:
         """
-        The race’s classification (motorsport: the main race; a cycling stage race: the general
-        classification), or one session’s with session=, or one qualifying part’s (Q1, Q2 — a part
-        id from RaceSession.parts). A knock-out qualifying the source keeps only per part (MotoGP)
-        is ranked from its parts: the last part first (Q2: 1–12), then each earlier part’s riders
-        who went out, in its order. While a session runs, its table is its running part’s live
-        classification (positions, laps, times, gaps).
+        The race’s classification (motorsport: the main race; a finished rally: the overall table
+        after the last stage that ran, an empty list with meta.session null when there is none; a
+        cycling stage race: the general classification), or one session’s with session=, or one
+        qualifying part’s (Q1, Q2 — a part id from RaceSession.parts). A knock-out qualifying the
+        source keeps only per part (MotoGP) is ranked from its parts: the last part first (Q2:
+        1–12), then each earlier part’s riders who went out, in its order. While a session runs, its
+        table is its running part’s live classification (positions, laps, times, gaps).
 
         Args:
             id: Our numeric id.
@@ -8844,12 +8951,13 @@ class AsyncRacesResource(AsyncResource):
 
     async def results(self, id: int, *, session: int | None = None) -> RacesResultsResponse:
         """
-        The race’s classification (motorsport: the main race; a cycling stage race: the general
-        classification), or one session’s with session=, or one qualifying part’s (Q1, Q2 — a part
-        id from RaceSession.parts). A knock-out qualifying the source keeps only per part (MotoGP)
-        is ranked from its parts: the last part first (Q2: 1–12), then each earlier part’s riders
-        who went out, in its order. While a session runs, its table is its running part’s live
-        classification (positions, laps, times, gaps).
+        The race’s classification (motorsport: the main race; a finished rally: the overall table
+        after the last stage that ran, an empty list with meta.session null when there is none; a
+        cycling stage race: the general classification), or one session’s with session=, or one
+        qualifying part’s (Q1, Q2 — a part id from RaceSession.parts). A knock-out qualifying the
+        source keeps only per part (MotoGP) is ranked from its parts: the last part first (Q2:
+        1–12), then each earlier part’s riders who went out, in its order. While a session runs, its
+        table is its running part’s live classification (positions, laps, times, gaps).
 
         Args:
             id: Our numeric id.
@@ -9260,13 +9368,13 @@ class AsyncExportsResource(AsyncResource):
 
 
 class PremiumResource(SyncResource):
-    """``premium`` operations."""
+    """``premium`` operations (ended 27 December 2026)."""
 
     def sports(self) -> PremiumSportsResponse:
         """
         Every sport with premium odds and its counts of in-play events, pre-match events and
-        outrights. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        outrights. Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and
+        the odds:{id} WebSocket channel.
 
         ``GET /v2/premium-odds/sports`` (``premium.sports``)
         """
@@ -9277,8 +9385,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumCompetitionsResponse:
         """
         The competitions of one sport with premium odds (e.g. the Premier League, the NBA), by
-        cursor. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        cursor. Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and
+        the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9300,8 +9408,8 @@ class PremiumResource(SyncResource):
 
     def competition(self, id: int) -> PremiumCompetitionResponse:
         """
-        One premium odds competition. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds competition. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds competition id.
@@ -9330,8 +9438,8 @@ class PremiumResource(SyncResource):
         """
         Premium odds events (no markets), pre-match and in play unless `phase` says, by cursor.
         `from` – `to` spans at most 14 days. Events before the plan’s history are left out
-        (meta.historyFrom). Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        (meta.historyFrom). Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9373,8 +9481,8 @@ class PremiumResource(SyncResource):
     def live_events(self, *, sport: str | None = None) -> PremiumLiveEventsResponse:
         """
         Every in-play premium odds event, each with its headline markets. The same state the
-        premiumOdds:live WebSocket channels keep current. Premium Odds is in beta and currently
-        enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
+        premiumOdds:live WebSocket channels keep current. Premium odds ended on 27 December 2026.
+        Live odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9389,8 +9497,8 @@ class PremiumResource(SyncResource):
 
     def event(self, id: int) -> PremiumEventResponse:
         """
-        One premium odds event. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds event. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -9412,8 +9520,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumEventMarketsResponse:
         """
         An event with every premium odds market we hold for it, both phases unless filtered. Premium
-        Odds is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
-        otherwise.
+        odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the odds:{id}
+        WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -9434,8 +9542,8 @@ class PremiumResource(SyncResource):
 
     def event_market(self, id: int, market_id: int) -> PremiumEventMarketResponse:
         """
-        One premium odds market of an event. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds market of an event. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -9462,9 +9570,9 @@ class PremiumResource(SyncResource):
     ) -> PremiumEventHistoryResponse:
         """
         Every observed price change of an event, in order (no resampling), by cursor. Changes before
-        meta.archivedBefore are read from our archive: the same points, maybe slower. Premium Odds
-        is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
-        otherwise.
+        meta.archivedBefore are read from our archive: the same points, maybe slower. Premium odds
+        ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket
+        channel.
 
         Args:
             id: Our premium odds event id.
@@ -9494,8 +9602,8 @@ class PremiumResource(SyncResource):
     def event_result(self, id: int) -> PremiumEventResultResponse:
         """
         The last state of an event that left play: its final status text and score; settlements when
-        the source publishes them. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        the source publishes them. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -9510,8 +9618,8 @@ class PremiumResource(SyncResource):
     def fixture_markets(self, id: int) -> PremiumFixtureMarketsResponse:
         """
         The premium odds markets of one of our fixtures, by exact odds references (404
-        `no_premium_event` when none is linked). Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        `no_premium_event` when none is linked). Premium odds ended on 27 December 2026. Live odds:
+        GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our fixture id.
@@ -9526,8 +9634,8 @@ class PremiumResource(SyncResource):
     def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
         """
         The premium odds market types of one sport, the same ids across events, each with the types
-        of the other phase that are the same bet (`counterparts`). Premium Odds is in beta and
-        currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
+        of the other phase that are the same bet (`counterparts`). Premium odds ended on 27 December
+        2026. Live odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9545,8 +9653,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumResultsResponse:
         """
         The results of the premium odds events that ended on one UTC day, by cursor. Not available
-        yet: the list is empty today. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        yet: the list is empty today. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             date: A UTC day, YYYY-MM-DD.
@@ -9576,8 +9684,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumOutrightsResponse:
         """
         Premium odds outrights (no markets), by cursor. Outrights closed before the plan’s history
-        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
-        and Enterprise; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9599,8 +9707,8 @@ class PremiumResource(SyncResource):
 
     def outright(self, id: int) -> PremiumOutrightResponse:
         """
-        One premium odds outright with its markets. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds outright with its markets. Premium odds ended on 27 December 2026. Live
+        odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds outright id.
@@ -9621,8 +9729,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumRacingMeetingsResponse:
         """
         The racing meetings of one UTC day (e.g. Ascot, Flemington, Belmont Park), each with its
-        races. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        races. Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the
+        odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.
@@ -9642,8 +9750,8 @@ class PremiumResource(SyncResource):
 
     def racing_meeting(self, id: int) -> PremiumRacingMeetingResponse:
         """
-        One racing meeting with its races. Premium Odds is in beta and currently enabled on Business
-        and Enterprise; 403 `entitlement_required` otherwise.
+        One racing meeting with its races. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds meeting id.
@@ -9662,8 +9770,8 @@ class PremiumResource(SyncResource):
         limit: int | None = None,
     ) -> PremiumNextRacesResponse:
         """
-        The races next to start. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        The races next to start. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.
@@ -9680,8 +9788,8 @@ class PremiumResource(SyncResource):
 
     def race(self, id: int) -> PremiumRaceResponse:
         """
-        One race card: runners, markets and status. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        One race card: runners, markets and status. Premium odds ended on 27 December 2026. Live
+        odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds race id.
@@ -9695,8 +9803,8 @@ class PremiumResource(SyncResource):
 
     def race_result(self, id: int) -> PremiumRaceResultResponse:
         """
-        A race’s placings and published dividends. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        A race’s placings and published dividends. Premium odds ended on 27 December 2026. Live
+        odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds race id.
@@ -9718,8 +9826,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumRaceResultsResponse:
         """
         The race results of one UTC day, by cursor. Not available yet: the list is empty today.
-        Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the
+        odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.
@@ -9747,8 +9855,8 @@ class PremiumResource(SyncResource):
     ) -> PremiumAntepostResponse:
         """
         Ante-post races as outrights (no markets), by cursor. Those closed before the plan’s history
-        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
-        and Enterprise; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.
@@ -9768,13 +9876,13 @@ class PremiumResource(SyncResource):
 
 
 class AsyncPremiumResource(AsyncResource):
-    """``premium`` operations (async)."""
+    """``premium`` operations (async) (ended 27 December 2026)."""
 
     async def sports(self) -> PremiumSportsResponse:
         """
         Every sport with premium odds and its counts of in-play events, pre-match events and
-        outrights. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        outrights. Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and
+        the odds:{id} WebSocket channel.
 
         ``GET /v2/premium-odds/sports`` (``premium.sports``)
         """
@@ -9785,8 +9893,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumCompetitionsResponse:
         """
         The competitions of one sport with premium odds (e.g. the Premier League, the NBA), by
-        cursor. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        cursor. Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and
+        the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9808,8 +9916,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def competition(self, id: int) -> PremiumCompetitionResponse:
         """
-        One premium odds competition. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds competition. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds competition id.
@@ -9838,8 +9946,8 @@ class AsyncPremiumResource(AsyncResource):
         """
         Premium odds events (no markets), pre-match and in play unless `phase` says, by cursor.
         `from` – `to` spans at most 14 days. Events before the plan’s history are left out
-        (meta.historyFrom). Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        (meta.historyFrom). Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9881,8 +9989,8 @@ class AsyncPremiumResource(AsyncResource):
     async def live_events(self, *, sport: str | None = None) -> PremiumLiveEventsResponse:
         """
         Every in-play premium odds event, each with its headline markets. The same state the
-        premiumOdds:live WebSocket channels keep current. Premium Odds is in beta and currently
-        enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
+        premiumOdds:live WebSocket channels keep current. Premium odds ended on 27 December 2026.
+        Live odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -9897,8 +10005,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def event(self, id: int) -> PremiumEventResponse:
         """
-        One premium odds event. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds event. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -9920,8 +10028,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumEventMarketsResponse:
         """
         An event with every premium odds market we hold for it, both phases unless filtered. Premium
-        Odds is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
-        otherwise.
+        odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the odds:{id}
+        WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -9942,8 +10050,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def event_market(self, id: int, market_id: int) -> PremiumEventMarketResponse:
         """
-        One premium odds market of an event. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds market of an event. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -9970,9 +10078,9 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumEventHistoryResponse:
         """
         Every observed price change of an event, in order (no resampling), by cursor. Changes before
-        meta.archivedBefore are read from our archive: the same points, maybe slower. Premium Odds
-        is in beta and currently enabled on Business and Enterprise; 403 `entitlement_required`
-        otherwise.
+        meta.archivedBefore are read from our archive: the same points, maybe slower. Premium odds
+        ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket
+        channel.
 
         Args:
             id: Our premium odds event id.
@@ -10002,8 +10110,8 @@ class AsyncPremiumResource(AsyncResource):
     async def event_result(self, id: int) -> PremiumEventResultResponse:
         """
         The last state of an event that left play: its final status text and score; settlements when
-        the source publishes them. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        the source publishes them. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds event id.
@@ -10018,8 +10126,8 @@ class AsyncPremiumResource(AsyncResource):
     async def fixture_markets(self, id: int) -> PremiumFixtureMarketsResponse:
         """
         The premium odds markets of one of our fixtures, by exact odds references (404
-        `no_premium_event` when none is linked). Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        `no_premium_event` when none is linked). Premium odds ended on 27 December 2026. Live odds:
+        GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our fixture id.
@@ -10034,8 +10142,8 @@ class AsyncPremiumResource(AsyncResource):
     async def market_types(self, *, sport: str) -> PremiumMarketTypesResponse:
         """
         The premium odds market types of one sport, the same ids across events, each with the types
-        of the other phase that are the same bet (`counterparts`). Premium Odds is in beta and
-        currently enabled on Business and Enterprise; 403 `entitlement_required` otherwise.
+        of the other phase that are the same bet (`counterparts`). Premium odds ended on 27 December
+        2026. Live odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -10053,8 +10161,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumResultsResponse:
         """
         The results of the premium odds events that ended on one UTC day, by cursor. Not available
-        yet: the list is empty today. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        yet: the list is empty today. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             date: A UTC day, YYYY-MM-DD.
@@ -10084,8 +10192,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumOutrightsResponse:
         """
         Premium odds outrights (no markets), by cursor. Outrights closed before the plan’s history
-        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
-        and Enterprise; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: A premium odds sport slug (`slug` of GET /v2/premium-odds/sports, e.g. football,
@@ -10107,8 +10215,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def outright(self, id: int) -> PremiumOutrightResponse:
         """
-        One premium odds outright with its markets. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        One premium odds outright with its markets. Premium odds ended on 27 December 2026. Live
+        odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds outright id.
@@ -10129,8 +10237,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumRacingMeetingsResponse:
         """
         The racing meetings of one UTC day (e.g. Ascot, Flemington, Belmont Park), each with its
-        races. Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        races. Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the
+        odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.
@@ -10150,8 +10258,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def racing_meeting(self, id: int) -> PremiumRacingMeetingResponse:
         """
-        One racing meeting with its races. Premium Odds is in beta and currently enabled on Business
-        and Enterprise; 403 `entitlement_required` otherwise.
+        One racing meeting with its races. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds meeting id.
@@ -10170,8 +10278,8 @@ class AsyncPremiumResource(AsyncResource):
         limit: int | None = None,
     ) -> PremiumNextRacesResponse:
         """
-        The races next to start. Premium Odds is in beta and currently enabled on Business and
-        Enterprise; 403 `entitlement_required` otherwise.
+        The races next to start. Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.
@@ -10188,8 +10296,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def race(self, id: int) -> PremiumRaceResponse:
         """
-        One race card: runners, markets and status. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        One race card: runners, markets and status. Premium odds ended on 27 December 2026. Live
+        odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds race id.
@@ -10203,8 +10311,8 @@ class AsyncPremiumResource(AsyncResource):
 
     async def race_result(self, id: int) -> PremiumRaceResultResponse:
         """
-        A race’s placings and published dividends. Premium Odds is in beta and currently enabled on
-        Business and Enterprise; 403 `entitlement_required` otherwise.
+        A race’s placings and published dividends. Premium odds ended on 27 December 2026. Live
+        odds: GET /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             id: Our premium odds race id.
@@ -10226,8 +10334,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumRaceResultsResponse:
         """
         The race results of one UTC day, by cursor. Not available yet: the list is empty today.
-        Premium Odds is in beta and currently enabled on Business and Enterprise; 403
-        `entitlement_required` otherwise.
+        Premium odds ended on 27 December 2026. Live odds: GET /v2/fixtures/{id}/odds and the
+        odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.
@@ -10255,8 +10363,8 @@ class AsyncPremiumResource(AsyncResource):
     ) -> PremiumAntepostResponse:
         """
         Ante-post races as outrights (no markets), by cursor. Those closed before the plan’s history
-        are left out (meta.historyFrom). Premium Odds is in beta and currently enabled on Business
-        and Enterprise; 403 `entitlement_required` otherwise.
+        are left out (meta.historyFrom). Premium odds ended on 27 December 2026. Live odds: GET
+        /v2/fixtures/{id}/odds and the odds:{id} WebSocket channel.
 
         Args:
             sport: The racing sport.

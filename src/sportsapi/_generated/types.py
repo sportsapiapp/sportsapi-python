@@ -371,6 +371,10 @@ __all__ = [
     "LeaguesVenueFixturesResponse",
     "LeaguesVenuesMeta",
     "LeaguesVenuesResponse",
+    "LeaguesWeeklyPerformerRoundsMeta",
+    "LeaguesWeeklyPerformerRoundsResponse",
+    "LeaguesWeeklyPerformersMeta",
+    "LeaguesWeeklyPerformersResponse",
     "LineupPlayer",
     "Lineups",
     "LiveWireEvent",
@@ -900,6 +904,11 @@ __all__ = [
     "WeatherCondition",
     "WeatherObservation",
     "Weekday",
+    "WeeklyPerformer",
+    "WeeklyPerformerCategory",
+    "WeeklyPerformerCategoryName",
+    "WeeklyPerformerRound",
+    "WeeklyPerformers",
     "WinProbability",
     "Winner",
     "WinningOdds",
@@ -1377,6 +1386,9 @@ CompetitionType: TypeAlias = Literal[
     "domesticLeague", "domesticCup", "internationalCup", "nationalTeam", "other"
 ]
 TeamOfTheWeekPeriodKind: TypeAlias = Literal["round", "week", "month", "season", "other"]
+WeeklyPerformerCategoryName: TypeAlias = Literal[
+    "passingYards", "rushingYards", "receivingYards", "touchdowns", "sacks", "tackles"
+]
 PlayerCharacteristic: TypeAlias = Literal[
     "anchorPlay",
     "penaltyTaking",
@@ -1779,6 +1791,7 @@ WsErrorCode: TypeAlias = Literal[
     "rate_limited",
     "entitlement_required",
     "unknown_premium_event",
+    "premium_odds_ended",
 ]
 PremiumSelectionStatus: TypeAlias = Literal["open", "suspended", "withdrawn", "removed"]
 PremiumMarketStatus: TypeAlias = Literal["open", "suspended", "closed"]
@@ -2135,7 +2148,7 @@ class FightResult(TypedDict):
 
 class Referee(TypedDict):
     """
-    The match referee (cricket: the match referee), with the career totals the source keeps — divide by `games` for a per-match rate.
+    The match referee (cricket: the match referee), with the career totals the source keeps — divide by `games` for a per-match rate. The totals are those of the moment we last read the fixture: a finished fixture keeps them, so they can be behind `/v2/referees/{id}`, which has the newest.
     """
 
     #: Our referee id.
@@ -2694,6 +2707,29 @@ class FixturePatch(TypedDict):
     bonus: NotRequired[BasketballBonus | None]
     #: The result was awarded, not played out (see Fixture.awarded), or no longer is.
     awarded: NotRequired[bool | None]
+    #: The sides changed: the two teams (or fighters) are listed the other way round, one was replaced, or
+    #: an undecided one is known now.
+    home: NotRequired[TeamRef | None]
+    #: The away side, always together with `home`.
+    away: NotRequired[TeamRef | None]
+    #: With `home`: the slot label of an undecided side.
+    homePlaceholder: NotRequired[str | None]
+    #: With `home`: like homePlaceholder.
+    awayPlaceholder: NotRequired[str | None]
+    #: With `home`: the home side’s record.
+    homeRecord: NotRequired[SeasonRecord | None]
+    #: With `home`: the away side’s record.
+    awayRecord: NotRequired[SeasonRecord | None]
+    #: With `home`: the home side’s seed.
+    homeSeed: NotRequired[str | None]
+    #: With `home`: the away side’s seed.
+    awaySeed: NotRequired[str | None]
+    #: With `home`: the home fighter’s current division rank.
+    homeCurrentRanking: NotRequired[int | None]
+    #: With `home`: the away fighter’s current division rank.
+    awayCurrentRanking: NotRequired[int | None]
+    #: With `home`: the match format (its gameAdvantage names a side).
+    matchFormat: NotRequired[MatchFormat | None]
 
 
 class LiveWireTeam(TypedDict):
@@ -3002,14 +3038,14 @@ class Incident(TypedDict):
     homeScore: float | None
     #: Running away score after the incident (sets won on set sports’ period rows).
     awayScore: float | None
-    #: period rows: the scoreboard label ("HT", "FT", "Q4", "3rd period", "Overtime", "PEN").
+    #: period rows: the scoreboard label ("HT", "FT", "Q4", "3rd Period", "Overtime", "PEN").
     text: str | None
     #: card: the reason ("Foul", "Violent conduct"); suspension: the infraction ("Holding"); missed
     #: penalty: how ("Goalkeeper save", "Off target").
     reason: str | None
     #: period rows: true for the source’s marker of the period still being played (its label, e.g. "2nd
-    #: quarter", "1st half"; minute = the minute that period ends; the score so far) — replaced by the row
-    #: of that period’s end when it ends.
+    #: quarter", "First half"; minute = the minute that period ends; the score so far) — replaced by the
+    #: row of that period’s end when it ends.
     live: bool
     #: card: the card was rescinded later.
     rescinded: bool | None
@@ -5038,6 +5074,59 @@ class TeamOfTheWeek(TypedDict):
     players: list[TeamOfTheWeekPlayer]
 
 
+class WeeklyPerformerRound(TypedDict):
+    """A round of a season that has weekly performers."""
+
+    #: The round’s number, as in /v2/leagues/{id}/rounds.
+    number: int
+    #: The round’s name, when it has one; null for a numbered week.
+    name: str | None
+    #: Tells rounds with the same number apart.
+    slug: str | None
+    #: Start of the round’s first match.
+    startTime: str | None
+    #: True for the round you get when you name none.
+    current: bool
+
+
+class WeeklyPerformer(TypedDict):
+    """One of the best players of a round in one statistic."""
+
+    player: PlayerRef
+    #: The team he played for in that match.
+    team: TeamRef | None
+    #: The other team of the match.
+    opponent: TeamRef | None
+    #: The player’s position, a code of the sport.
+    position: Position | None
+    #: His figure in the list’s statistic, in that one match.
+    value: float
+    #: The figures behind it, under the keys of the player statistics in /v2/fixtures/{id}/lineups:
+    #: passingCompletions, passingAttempts, passingTouchdowns, passingInterceptions, rushingAttempts,
+    #: rushingTouchdowns, receivingReceptions, receivingTo…
+    statistics: dict[str, float]
+    #: The match (our fixture id).
+    fixtureId: int | None
+
+
+class WeeklyPerformerCategory(TypedDict):
+    """The best players of a round in one statistic."""
+
+    #: The statistic.
+    category: WeeklyPerformerCategoryName
+    #: The best players, best first, at most 10.
+    performers: list[WeeklyPerformer]
+
+
+class WeeklyPerformers(TypedDict):
+    """The best players of one round of a league season, per statistic."""
+
+    #: The round.
+    round: WeeklyPerformerRound
+    #: One list per statistic.
+    categories: list[WeeklyPerformerCategory]
+
+
 class AttributeOverview(TypedDict):
     """
     A player’s attribute ratings (the source’s own model, 0–100) — outfield players have attacking / technical / tactical / defending / creativity, goalkeepers saves / anticipation / ballDistribution / aerial / tactical; the keys of the other kind are null.
@@ -5684,6 +5773,10 @@ class SeasonInfo(TypedDict):
     #: Esports: the tier the source grades the tournament with, a lowercase letter ("s" the highest, then
     #: "a", "b", "c" …); null for other sports or when ungraded.
     tier: str | None
+    #: The team that won the season, where the source names one (esports tournaments: PGL Major → FURIA)
+    #: and the season’s own final in /v2/leagues/{id}/cup-trees has the same winner; null when the two
+    #: differ, when there is no bracket, before the …
+    titleHolder: TeamRef | None
 
 
 class PlayerLeagueSeasons(TypedDict):
@@ -6085,6 +6178,10 @@ class Odds(TypedDict):
     #: When we last read or received these prices (the source gives no time of its own); null when there
     #: are none.
     updatedAt: str | None
+    #: Not in use yet: always false.
+    stale: bool
+    #: Not in use yet: always null.
+    staleSince: str | None
     #: Every market the bookmaker lists for the fixture, in its order.
     markets: list[OddsMarket]
     #: The odds source’s own event ids for the fixture, keyed by source: the pre-match and the in-play
@@ -6221,6 +6318,10 @@ class FeaturedOdds(TypedDict):
     #: Our fixture id (GET /v2/fixtures/{id} has the match; GET /v2/fixtures/{id}/odds every market).
     fixtureId: int
     market: OddsMarket
+    #: Not in use yet: always false.
+    stale: bool
+    #: Not in use yet: always null.
+    staleSince: str | None
 
 
 class WinningOddsSide(TypedDict):
@@ -6262,6 +6363,10 @@ class StreakOdds(TypedDict):
     fixtureId: int
     #: When we last read the markets (the source gives no time of its own); null when there are none.
     updatedAt: str | None
+    #: Not in use yet: always false.
+    stale: bool
+    #: Not in use yet: always null.
+    staleSince: str | None
     #: The markets beside the sides’ recent-form streaks (GET /v2/fixtures/{id}/streaks → general), in the
     #: bookmaker’s order, each once; the first is the featured one.
     general: list[OddsMarket]
@@ -6521,7 +6626,7 @@ class PlayByPlayEntry(TypedDict):
     #: When the action was recorded (UTC), where the source stamps it (basketball; baseball, except lineup
     #: changes); null otherwise.
     at: str | None
-    #: The commentary line, in English, as the source writes it.
+    #: The commentary line, in English, as the upstream provider writes it.
     text: str
     #: The player the entry is about: shooter, scorer, booked player, fouling player, rebounder, …;
     #: suspension (ice hockey): the penalised player (the player who drew the penalty is `drawnBy`).
@@ -7757,8 +7862,7 @@ class KeyWebSocket(TypedDict):
 
     #: Connections open at once.
     connections: int
-    #: Names of the channels it may subscribe, without the part after the colon: "fixture" is fixture:{id},
-    #: "premiumOdds" every premiumOdds channel.
+    #: Names of the channels it may subscribe, without the part after the colon: "fixture" is fixture:{id}.
     channels: list[str]
 
 
@@ -7786,7 +7890,7 @@ class KeyInfo(TypedDict):
     images: bool
     #: The WebSocket; null when the key cannot open one.
     webSocket: KeyWebSocket | None
-    #: Whether the key may read the premium odds.
+    #: Always false: Premium odds ended on 27 December 2026.
     premiumOdds: bool
     #: For a widget key, the only endpoints it may call, e.g. "GET /v2/livescores".
     endpoints: list[str] | None
@@ -8142,7 +8246,7 @@ class TrackingSpot(TypedDict):
 
 class TrackingSummary(TypedDict):
     """
-    What tracking data a fixture has: football (live ball track, live events — the flow of play, set pieces, shots, goals, cards — and the post-match events with positions and passes; the live match timeline), tennis (the live ball track and tracked events, every serve and point; the live match timeline), basketball (the live match timeline with shot locations, the post-match events), ice hockey (the live match timeline with shot locations), darts (the live match timeline: every dart and visit). History starts on 7 November 2026.
+    What tracking data a fixture has: football (live ball track; live events: the flow of play, set pieces and shots, mostly with their positions, goals, cards and substitutions without, and in some competitions passes with theirs; the read after the match can add to and correct the events; the live match timeline), tennis (the live ball track and tracked events, every serve and point; the live match timeline), basketball (the live match timeline with shot locations, the post-match events), ice hockey (the live match timeline with shot locations), darts (the live match timeline: every dart and visit). History starts on 7 November 2026.
     """
 
     #: Our fixture id.
@@ -8162,7 +8266,7 @@ class TrackingSummary(TypedDict):
     coordinates: TrackingCoordinates
     #: The match is over (finished, canceled, abandoned or postponed): no more ball frames will come.
     final: bool
-    #: The post-match data was read (minutes to an hour after the end): the tracked events, timeline and
+    #: The post-match data was read (usually within 2 minutes of the end): the tracked events, timeline and
     #: player names are final.
     complete: bool
     #: The scheduled start: the fixture’s startTime, moved with it when the source reschedules.
@@ -8711,7 +8815,7 @@ class WsDelta(TypedDict):
 
 class WsFixture(TypedDict):
     """
-    livescores / sport:{slug} / league:{id} / team:{id}: a fixture entered the channel’s set (it kicked off, or the server first saw it) — the whole Fixture, as a snapshot would hold it. Add it to your list; later deltas patch it. Not sent on fixture:{id} channels.
+    livescores / sport:{slug} / league:{id} / team:{id}: a fixture entered the channel’s set (it kicked off, or the server first saw it) — the whole Fixture, as a snapshot would hold it. Add it to your list, in place of the one you hold if there is one; later deltas patch it. Not sent on fixture:{id} channels.
     """
 
     type: Literal["fixture"]
@@ -8764,7 +8868,7 @@ class WsRestored(TypedDict):
 
 class WsSubscribed(TypedDict):
     """
-    Confirms a subscribe: after a `lastSeq` replay (after the replayed frames), on a second subscribe to a channel you are already on, and on the scout and premium odds channels before their state: there every snapshot (a subscribe, a resync, a gap too old to replay) is this frame followed at once by a seq-less `scoutSnapshot` / `premiumOddsSnapshot` at its seq.
+    Confirms a subscribe: after a `lastSeq` replay (after the replayed frames), on a second subscribe to a channel you are already on, and on the scout channels before their state: there every snapshot (a subscribe, a resync, a gap too old to replay) is this frame followed at once by a seq-less `scoutSnapshot` at its seq.
     """
 
     type: Literal["subscribed"]
@@ -9036,7 +9140,7 @@ class WsRaceResults(TypedDict):
 
 class WsOdds(TypedDict):
     """
-    odds:{fixtureId}: prices changed. The main market of football (result), tennis (winner) and volleyball (winner) moves within about a second. Every other market, suspensions, new markets and settlement flags follow every 30 s while the match is in play and every 2 minutes before it. Keep the snapshot (an Odds, as GET /v2/fixtures/{id}/odds) and merge each frame by market `key`. Only on `odds:{id}` — no other channel carries odds.
+    odds:{fixtureId}: prices changed. The main market of football (result), tennis (winner) and volleyball (winner) moves within about a second. In play in basketball and ice hockey, prices and suspensions are sent as soon as we receive them while the bookmaker’s live prices reach us; when the bookmaker moves a line, the market at the old line then comes with `suspended` true and the new line is added as a new market. After a gap in the live prices, a market whose prices in our regular reads have another margin can stay with those, every 30 s, until it ends. All other prices, suspensions and new markets, and the settlement flags, follow every 30 s while the match is in play and every 2 minutes before it. Keep the snapshot (an Odds, as GET /v2/fixtures/{id}/odds) and merge each frame by market `key`. Only on `odds:{id}` — no other channel carries odds.
     """
 
     type: Literal["odds"]
@@ -9054,8 +9158,13 @@ class WsOdds(TypedDict):
     #: The markets that changed, each WHOLE (all its choices): replace your market with the same `key`, or
     #: add it.
     markets: list[OddsMarket]
-    #: Keys of markets the bookmaker no longer lists (a moved handicap line, a closed market): delete them.
+    #: Keys of markets that are no longer listed (a line the bookmaker dropped, a closed market, a line we
+    #: had added): delete them.
     removed: list[str]
+    #: The fixture’s `stale` now, on every frame: set yours to it.
+    stale: bool
+    #: The fixture’s `staleSince` now: set yours to it.
+    staleSince: str | None
 
 
 class WsBall(TypedDict):
@@ -9087,7 +9196,7 @@ class WsBall(TypedDict):
 
 class WsTrackedEvent(TypedDict):
     """
-    tracking:{fixtureId}: a new tracked event (tennis live: every ball and player position, serve and point; football live: the flow of play — flowAttack, flowDangerousAttack, flowBallSafe, possessionChange — set pieces, shots, goals, cards and substitutions, about 12 to 18 a minute, and in some competitions passes, which come later than the rest; other details with the post-match read; basketball mostly in a burst with the post-match read). Add it by key — a key you already hold is the same event.
+    tracking:{fixtureId}: a new tracked event (tennis live: every ball and player position, serve and point; football live: the flow of play — flowAttack, flowDangerousAttack, flowBallSafe, possessionChange — set pieces, shots, goals, cards and substitutions, about 12 to 18 a minute, and in some competitions passes, which come later than the rest, mostly within two minutes of being played; the read after the match can add to and correct the events; basketball mostly in a burst with the post-match read). Add it by key — a key you already hold is the same event.
     """
 
     type: Literal["trackedEvent"]
@@ -9331,7 +9440,7 @@ class PremiumSelection(TypedDict):
     playerName: str | None
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumSelectionRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
 
 
@@ -9368,7 +9477,7 @@ class PremiumMarket(TypedDict):
     selections: list[PremiumSelection]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumMarketRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
     #: An event’s pre-match market only (on REST and channel snapshots, not on `market` frames): true while
     #: its prices are past their expected refresh by the source, so they may no longer be current, or while
@@ -9465,7 +9574,7 @@ class PremiumEvent(TypedDict):
     replacedBy: NotRequired[int]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumEventRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
     #: In play: true while no fresh data comes from the source for this event, be it for all events at once
     #: or for this one alone while its match plays on.
@@ -9571,7 +9680,7 @@ class PremiumLiveEvent(TypedDict):
     replacedBy: NotRequired[int]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumLiveEventRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
     #: In play: true while no fresh data comes from the source for this event, be it for all events at once
     #: or for this one alone while its match plays on.
@@ -9668,7 +9777,7 @@ class PremiumOutright(TypedDict):
     leaderboard: list[PremiumOutrightLeaderboardItem] | None
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumOutrightRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
     #: Its markets (Winner, Top 4 Finish, Each Way …).
     markets: list[PremiumMarket]
@@ -9689,7 +9798,7 @@ class PremiumOutrightRow(TypedDict):
     leaderboard: list[PremiumOutrightRowLeaderboardItem] | None
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumOutrightRowRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
 
 
@@ -9769,7 +9878,7 @@ class PremiumRace(TypedDict):
     markets: list[PremiumMarket]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumRaceRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
 
 
@@ -9792,7 +9901,7 @@ class PremiumMeeting(TypedDict):
     races: list[PremiumRaceRef]
     #: The source’s own references, keyed by source.
     refs: NotRequired[PremiumMeetingRefs]
-    #: When we last saw the source change it (ISO 8601 UTC).
+    #: When we stored its last change (ISO 8601 UTC).
     updatedAt: str
 
 
@@ -9985,7 +10094,7 @@ class WsPremiumEventRemoved(TypedDict):
 
 class WsPremiumEventStale(TypedDict):
     """
-    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: an in-play event’s data stopped (`stale: true`) or comes again (`stale: false`), sent once on each change (an event may go stale again after another quiet spell). Set the event’s `stale` and `staleSince`. An event that leaves play while stale gets no `stale: false` (its `eventRemoved` ends it). Pre-match (on premiumOdds:event:{id} only): the event’s prices went past their expected refresh (`stale: true`) or were refreshed (`stale: false`), and when no event could be refreshed for about 10 minutes although refreshes were due, every pre-match event gets `stale: true`, and `stale: false` once its own prices are refreshed or, if it missed no refresh of its schedule, about 10 minutes after the source is back; a stale pre-match event that goes in play gets `stale: false` unless it is stale in play too. Markets’ own `stale` is not sent here: read it from REST. Prices are not changed by it: they are the last ones the source showed. When the whole source is silent for about 30 seconds, we also suspend its open in-play markets, and the pre-match ones whose start has passed, each with its own `marketStatus` frame, and open them the same way when their prices are the source’s again.
+    premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport}: an in-play event’s data stopped (`stale: true`) or comes again (`stale: false`), sent once on each change (an event may go stale again after another quiet spell). Set the event’s `stale` and `staleSince`. An event that leaves play while stale gets no `stale: false` (its `eventRemoved` ends it). Pre-match (on premiumOdds:event:{id} only): the event’s prices went past their expected refresh (`stale: true`) or were refreshed (`stale: false`), and when no event could be refreshed for about 10 minutes although refreshes were due, every pre-match event gets `stale: true`, and `stale: false` once its own prices were read again and we have no reason to doubt that read or, if it missed no refresh of its schedule, about 10 minutes after the source is back; a stale pre-match event that goes in play gets `stale: false` unless it is stale in play too. Markets’ own `stale` is not sent here: read it from REST. Prices are not changed by it: they are the last ones the source showed. When the whole source is silent for about 30 seconds, we also suspend its open in-play markets, and the pre-match ones whose start has passed, each with its own `marketStatus` frame, and open them the same way when their prices are the source’s again.
     """
 
     type: Literal["eventStale"]
@@ -10001,7 +10110,7 @@ class WsPremiumEventStale(TypedDict):
     stale: bool
     #: While stale: in play, since when no fresh data has come for the event — the last change of it we
     #: received (or, when none since, the time we began watching it); pre-match, since when its prices have
-    #: been past their expected refresh.
+    #: been past their expected refresh, but nev…
     staleSince: str | None
 
 
@@ -12841,6 +12950,40 @@ class LeaguesTeamOfTheWeekResponse(TypedDict):
 
     data: TeamOfTheWeek
     meta: NotRequired[LeaguesTeamOfTheWeekMeta]
+
+
+class LeaguesWeeklyPerformerRoundsMeta(TypedDict, total=False):
+    """``meta`` of ``leagues.weeklyPerformerRounds``."""
+
+    season: int
+    count: int
+    media: str | None
+    ignoredParams: list[str]
+
+
+class LeaguesWeeklyPerformerRoundsResponse(TypedDict):
+    """The answer of ``leagues.weeklyPerformerRounds``: ``data`` and ``meta``."""
+
+    data: list[WeeklyPerformerRound]
+    meta: NotRequired[LeaguesWeeklyPerformerRoundsMeta]
+
+
+class LeaguesWeeklyPerformersMeta(TypedDict, total=False):
+    """``meta`` of ``leagues.weeklyPerformers``."""
+
+    season: int
+    round: int
+    slug: str | None
+    count: int
+    media: str | None
+    ignoredParams: list[str]
+
+
+class LeaguesWeeklyPerformersResponse(TypedDict):
+    """The answer of ``leagues.weeklyPerformers``: ``data`` and ``meta``."""
+
+    data: WeeklyPerformers
+    meta: NotRequired[LeaguesWeeklyPerformersMeta]
 
 
 class LeaguesVenuesMeta(TypedDict, total=False):

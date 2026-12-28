@@ -425,6 +425,41 @@ def test_stream_resyncs_on_a_gap_and_reconnects_with_last_seq(client: SportsAPI)
 
 
 @respx.mock
+def test_an_ended_channel_hands_on_its_error_and_the_stream_goes_on(client: SportsAPI) -> None:
+    message = "Premium odds ended on 27 December 2026."
+
+    async def conn(c: Conn) -> None:
+        await c.send(WELCOME)
+        await c.recv()
+        await c.recv()
+        await c.send({"type": "unsubscribed", "channel": "premiumOdds:live", "ts": 1})
+        await c.send(
+            {
+                "type": "error",
+                "code": "premium_odds_ended",
+                "message": message,
+                "channel": "premiumOdds:live",
+                "ts": 1,
+            }
+        )
+        await c.send(snapshot("livescores", 1, [fx(1)]))
+
+    with FakeServer([conn]) as server:
+        mock_tickets(server)
+        stream = client.stream(["premiumOdds:live", "livescores"])
+        frames = []
+        for frame in stream:
+            frames.append(frame)
+            if len(frames) == 4:
+                break
+        assert frames[2]["type"] == "error"
+        assert frames[2]["code"] == "premium_odds_ended"
+        assert frames[2]["message"] == message
+        assert list(stream.fixtures()) == [1]
+        assert server.connections == 1
+
+
+@respx.mock
 def test_policy_close_is_fatal(client: SportsAPI) -> None:
     async def conn(c: Conn) -> None:
         await c.send(WELCOME)

@@ -8,7 +8,7 @@ from typing import Any
 
 __all__ = ["merge_odds", "merge_patch", "merge_tracking"]
 
-MAP_KEYS = frozenset({"periods", "tieBreaks"})
+MAP_KEYS = frozenset({"periods", "tieBreaks", "innings"})
 """Maps in which ``null`` means "removed upstream": the key is deleted."""
 
 
@@ -16,7 +16,7 @@ def merge_patch(target: dict[str, Any], patch: Mapping[str, Any], *, _in_map: bo
     """Merge ``patch`` into ``target`` in place and return ``target``.
 
     Plain objects merge key by key, recursively; lists and scalars replace; ``null`` inside a
-    ``periods`` or ``tieBreaks`` map deletes that key, ``null`` anywhere else sets it to None
+    ``periods``, ``tieBreaks`` or ``innings`` map deletes that key, ``null`` anywhere else sets it to None
     (``clock: null`` = the match finished).
     """
     for key, value in patch.items():
@@ -40,7 +40,8 @@ def merge_odds(held: dict[str, Any], frame: Mapping[str, Any]) -> dict[str, Any]
     """Apply an ``odds`` frame (channel ``odds:{id}``) to the held Odds in place and return it.
 
     A market in ``frame["markets"]`` replaces the held market with the same ``key`` (in place) or is
-    appended; a key in ``frame["removed"]`` is deleted; ``updatedAt`` becomes the frame's.
+    appended; a key in ``frame["removed"]`` is deleted; ``updatedAt`` becomes the frame's,
+    and ``stale`` / ``staleSince`` when the frame carries them.
     """
     incoming: dict[str, Any] = {}
     for m in frame.get("markets") or []:
@@ -56,6 +57,9 @@ def merge_odds(held: dict[str, Any], frame: Mapping[str, Any]) -> dict[str, Any]
     markets.extend(incoming.values())
     held["markets"] = markets
     held["updatedAt"] = frame.get("updatedAt", held.get("updatedAt"))
+    if "stale" in frame:
+        held["stale"] = frame["stale"]
+        held["staleSince"] = frame.get("staleSince")
     return held
 
 

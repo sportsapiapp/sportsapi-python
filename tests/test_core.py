@@ -69,6 +69,7 @@ def test_post_body_drops_unset_keys(client: SportsAPI) -> None:
         (402, "free_trial_ended", PaymentRequiredError),
         (403, "endpoint_not_in_plan", PermissionDeniedError),
         (404, "not_found", NotFoundError),
+        (410, "premium_odds_ended", SportsAPIError),
         (429, "quota_exceeded", RateLimitError),
         (500, "internal", ServerError),
         (502, "bad_gateway", ServerError),
