@@ -200,4 +200,4 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("premium.raceResults", "GET", "/v2/premium-odds/racing/results"),
     ("premium.antepost", "GET", "/v2/premium-odds/racing/antepost"),
 )
-"""``(operationId, method, path)``; contract version 2026-12-27."""
+"""``(operationId, method, path)``; contract version 2026-12-28."""
