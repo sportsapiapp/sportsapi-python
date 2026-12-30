@@ -53,6 +53,7 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("fixtures.currentMeeting", "GET", "/v2/fixtures/{id}/current-meeting"),
     ("fixtures.mainEvents", "GET", "/v2/fixtures/main-events"),
     ("fixtures.highlights", "GET", "/v2/fixtures/{id}/highlights"),
+    ("fixtures.fantasyPoints", "GET", "/v2/fixtures/{id}/fantasy-points"),
     ("odds.list", "GET", "/v2/odds"),
     ("tracking.get", "GET", "/v2/fixtures/{id}/tracking"),
     ("tracking.ball", "GET", "/v2/fixtures/{id}/tracking/ball"),
@@ -104,6 +105,7 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("players.career", "GET", "/v2/players/{id}/career"),
     ("players.lastYear", "GET", "/v2/players/{id}/last-year"),
     ("players.videos", "GET", "/v2/players/{id}/videos"),
+    ("players.hitRate", "GET", "/v2/players/{id}/hit-rate"),
     ("leagues.shootingZones", "GET", "/v2/leagues/{id}/shooting-zones"),
     ("leagues.get", "GET", "/v2/leagues/{id}"),
     ("leagues.seasons", "GET", "/v2/leagues/{id}/seasons"),
@@ -143,6 +145,7 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("leagues.playerOfTheSeason", "GET", "/v2/leagues/{id}/player-of-the-season"),
     ("leagues.playerOfTheSeasonRace", "GET", "/v2/leagues/{id}/player-of-the-season/race"),
     ("leagues.playerStatistics", "GET", "/v2/leagues/{id}/player-statistics"),
+    ("leagues.fantasyPoints", "GET", "/v2/leagues/{id}/fantasy-points"),
     ("transfers.list", "GET", "/v2/transfers"),
     ("rankings.list", "GET", "/v2/rankings"),
     ("rankings.get", "GET", "/v2/rankings/{type}"),
@@ -200,4 +203,4 @@ OPERATIONS: tuple[tuple[str, str, str], ...] = (
     ("premium.raceResults", "GET", "/v2/premium-odds/racing/results"),
     ("premium.antepost", "GET", "/v2/premium-odds/racing/antepost"),
 )
-"""``(operationId, method, path)``; contract version 2026-12-28."""
+"""``(operationId, method, path)``; contract version 2026-12-31."""

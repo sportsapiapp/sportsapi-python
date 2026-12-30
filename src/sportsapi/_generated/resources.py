@@ -25,6 +25,7 @@ from .types import (
     FixturesCurrentMeetingResponse,
     FixturesDrivesResponse,
     FixturesEventsResponse,
+    FixturesFantasyPointsResponse,
     FixturesFormResponse,
     FixturesGameBansResponse,
     FixturesGameLineupsResponse,
@@ -73,6 +74,7 @@ from .types import (
     LeaguesCupTreesResponse,
     LeaguesDraftInfoResponse,
     LeaguesDraftResponse,
+    LeaguesFantasyPointsResponse,
     LeaguesFeaturedFixturesResponse,
     LeaguesFixturesResponse,
     LeaguesGetResponse,
@@ -115,6 +117,7 @@ from .types import (
     PlayersFixturesResponse,
     PlayersGetResponse,
     PlayersHeatmapResponse,
+    PlayersHitRateResponse,
     PlayersLastYearResponse,
     PlayersNationalTeamResponse,
     PlayersPenaltiesResponse,
@@ -574,10 +577,11 @@ class FixturesResource(SyncResource):
         appears once in a whole day walk, over every page of its cursor, under its own league (the
         one /v2/fixtures/{id} gives): a list the source still keeps it in after moving it to another
         league leaves it out; a single league’s or category’s day keeps it unless its own league’s
-        row is in the same answer.
+        row is in the same answer. A local day (tz) that reaches into the plan’s history: the
+        fixtures before it are left out (meta.historyFrom).
 
         Args:
-            date: UTC day, YYYY-MM-DD.
+            date: UTC day, YYYY-MM-DD (1990-01-01 to 366 days ahead).
             sport: Sport slug.
             league: A league id: all of that league’s fixtures that day in one answer.
             category: A category id from /v2/categories or /v2/fixtures/counts: every league of that
@@ -720,7 +724,8 @@ class FixturesResource(SyncResource):
         The same days as /v2/fixtures, the same parameters and cursor paging, each fixture in brief
         (FixtureSummary: id, sport, league, sides, start, state, score), 50 leagues a page instead
         of 10 (a page holds a few hundred rows, up to about 1,500) — a whole day of every sport in a
-        few dozen requests.
+        few dozen requests. A local day (tz) that reaches into the plan’s history: the fixtures
+        before it are left out (meta.historyFrom).
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -858,7 +863,8 @@ class FixturesResource(SyncResource):
     ) -> FixturesTrendingResponse:
         """
         The fixtures trending in one country now — every sport, today and the next days, in the
-        source’s order (its ranking for that country). Lists differ by country.
+        source’s order (its ranking for that country). Lists differ by country. Fixtures before the
+        plan’s history are left out (meta.historyFrom).
 
         Args:
             country: A two-letter Country.code (US, GB, ES, …; case-insensitive).
@@ -972,7 +978,8 @@ class FixturesResource(SyncResource):
         """
         How many fixtures a UTC day has without paging it: with sport, the day’s total and per
         category (country, region, tour) for any day; without sport, every sport’s total for today.
-        liveCount (today only) is the in-play count of /v2/sports.
+        liveCount (today only) is the in-play count of /v2/sports. A local day (tz) that reaches
+        into the plan’s history is counted whole.
 
         Args:
             date: UTC day, YYYY-MM-DD (default today).
@@ -1179,14 +1186,16 @@ class FixturesResource(SyncResource):
     ) -> FixturesShotmapResponse:
         """
         Every shot (football, ice hockey), oldest first; shoot-out kicks last. Basketball: one
-        team’s field goals with location and outcome — team is required there (400 without it) and
-        refused for every other sport. Pro, Business and Enterprise plans only.
+        team’s (team=) or one player’s (player=) field goals with location and outcome — one of team
+        and player is required there (400 without either or with both) and refused for every other
+        sport. Pro, Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
             team: Basketball only: home or away (each team’s chart is its own).
-            player: Basketball only, instead of team: one player’s shots, each with its quarter
-            (period).
+            player: Basketball only, instead of team: one player’s shots, with side (home or away
+            when present, else null) and period (period1–period4 for quarters or overtime when
+            present, else null).
 
         ``GET /v2/fixtures/{id}/shotmap`` (``fixtures.shotmap``)
         """
@@ -1237,7 +1246,8 @@ class FixturesResource(SyncResource):
     def team_form(self, id: int) -> FixturesTeamFormResponse:
         """
         Each side’s last matches before the fixture in every competition, with opponent, score and
-        result (tennis too).
+        result (tennis too). Whole on every plan that may read the fixture, also where these matches
+        are older than the plan’s history.
 
         Args:
             id: Our numeric id.
@@ -1617,7 +1627,8 @@ class FixturesResource(SyncResource):
         ones, a list it rolls on as a card goes on — that start on the date. A day’s bouts appear
         only while they are in that list (often only the bouts in play on a fight night), so it is
         not a day’s card: GET /v2/fixtures?date=&sport=mma lists every bout of the day. Before the
-        plan’s history: 403.
+        plan’s history: 403; a local day (tz) that reaches into the history leaves the earlier bouts
+        out (meta.historyFrom).
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -1650,6 +1661,27 @@ class FixturesResource(SyncResource):
         return cast(
             "FixturesHighlightsResponse",
             self._client._request("GET", f"/v2/fixtures/{path_segment(id)}/highlights"),
+        )
+
+    def fantasy_points(self, id: int, *, scoring: str) -> FixturesFantasyPointsResponse:
+        """
+        The fantasy points of every player of a finished match under your own scoring, best first
+        (basketball, football, ice-hockey, american-football; other sports → 404 not_supported).
+        Points are figure × weight, added up: no bonuses for thresholds, no captain. Empty until the
+        match is over and its player statistics are in. Pro, Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            scoring: Your scoring: figure:weight, separated by commas, e.g.
+            points:1,rebounds:1.2,assists:1.5,turnovers:-1.
+
+        ``GET /v2/fixtures/{id}/fantasy-points`` (``fixtures.fantasyPoints``)
+        """
+        return cast(
+            "FixturesFantasyPointsResponse",
+            self._client._request(
+                "GET", f"/v2/fixtures/{path_segment(id)}/fantasy-points", query={"scoring": scoring}
+            ),
         )
 
 
@@ -1705,10 +1737,11 @@ class AsyncFixturesResource(AsyncResource):
         appears once in a whole day walk, over every page of its cursor, under its own league (the
         one /v2/fixtures/{id} gives): a list the source still keeps it in after moving it to another
         league leaves it out; a single league’s or category’s day keeps it unless its own league’s
-        row is in the same answer.
+        row is in the same answer. A local day (tz) that reaches into the plan’s history: the
+        fixtures before it are left out (meta.historyFrom).
 
         Args:
-            date: UTC day, YYYY-MM-DD.
+            date: UTC day, YYYY-MM-DD (1990-01-01 to 366 days ahead).
             sport: Sport slug.
             league: A league id: all of that league’s fixtures that day in one answer.
             category: A category id from /v2/categories or /v2/fixtures/counts: every league of that
@@ -1851,7 +1884,8 @@ class AsyncFixturesResource(AsyncResource):
         The same days as /v2/fixtures, the same parameters and cursor paging, each fixture in brief
         (FixtureSummary: id, sport, league, sides, start, state, score), 50 leagues a page instead
         of 10 (a page holds a few hundred rows, up to about 1,500) — a whole day of every sport in a
-        few dozen requests.
+        few dozen requests. A local day (tz) that reaches into the plan’s history: the fixtures
+        before it are left out (meta.historyFrom).
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -1989,7 +2023,8 @@ class AsyncFixturesResource(AsyncResource):
     ) -> FixturesTrendingResponse:
         """
         The fixtures trending in one country now — every sport, today and the next days, in the
-        source’s order (its ranking for that country). Lists differ by country.
+        source’s order (its ranking for that country). Lists differ by country. Fixtures before the
+        plan’s history are left out (meta.historyFrom).
 
         Args:
             country: A two-letter Country.code (US, GB, ES, …; case-insensitive).
@@ -2105,7 +2140,8 @@ class AsyncFixturesResource(AsyncResource):
         """
         How many fixtures a UTC day has without paging it: with sport, the day’s total and per
         category (country, region, tour) for any day; without sport, every sport’s total for today.
-        liveCount (today only) is the in-play count of /v2/sports.
+        liveCount (today only) is the in-play count of /v2/sports. A local day (tz) that reaches
+        into the plan’s history is counted whole.
 
         Args:
             date: UTC day, YYYY-MM-DD (default today).
@@ -2316,14 +2352,16 @@ class AsyncFixturesResource(AsyncResource):
     ) -> FixturesShotmapResponse:
         """
         Every shot (football, ice hockey), oldest first; shoot-out kicks last. Basketball: one
-        team’s field goals with location and outcome — team is required there (400 without it) and
-        refused for every other sport. Pro, Business and Enterprise plans only.
+        team’s (team=) or one player’s (player=) field goals with location and outcome — one of team
+        and player is required there (400 without either or with both) and refused for every other
+        sport. Pro, Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
             team: Basketball only: home or away (each team’s chart is its own).
-            player: Basketball only, instead of team: one player’s shots, each with its quarter
-            (period).
+            player: Basketball only, instead of team: one player’s shots, with side (home or away
+            when present, else null) and period (period1–period4 for quarters or overtime when
+            present, else null).
 
         ``GET /v2/fixtures/{id}/shotmap`` (``fixtures.shotmap``)
         """
@@ -2377,7 +2415,8 @@ class AsyncFixturesResource(AsyncResource):
     async def team_form(self, id: int) -> FixturesTeamFormResponse:
         """
         Each side’s last matches before the fixture in every competition, with opponent, score and
-        result (tennis too).
+        result (tennis too). Whole on every plan that may read the fixture, also where these matches
+        are older than the plan’s history.
 
         Args:
             id: Our numeric id.
@@ -2763,7 +2802,8 @@ class AsyncFixturesResource(AsyncResource):
         ones, a list it rolls on as a card goes on — that start on the date. A day’s bouts appear
         only while they are in that list (often only the bouts in play on a fight night), so it is
         not a day’s card: GET /v2/fixtures?date=&sport=mma lists every bout of the day. Before the
-        plan’s history: 403.
+        plan’s history: 403; a local day (tz) that reaches into the history leaves the earlier bouts
+        out (meta.historyFrom).
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -2796,6 +2836,27 @@ class AsyncFixturesResource(AsyncResource):
         return cast(
             "FixturesHighlightsResponse",
             await self._client._arequest("GET", f"/v2/fixtures/{path_segment(id)}/highlights"),
+        )
+
+    async def fantasy_points(self, id: int, *, scoring: str) -> FixturesFantasyPointsResponse:
+        """
+        The fantasy points of every player of a finished match under your own scoring, best first
+        (basketball, football, ice-hockey, american-football; other sports → 404 not_supported).
+        Points are figure × weight, added up: no bonuses for thresholds, no captain. Empty until the
+        match is over and its player statistics are in. Pro, Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            scoring: Your scoring: figure:weight, separated by commas, e.g.
+            points:1,rebounds:1.2,assists:1.5,turnovers:-1.
+
+        ``GET /v2/fixtures/{id}/fantasy-points`` (``fixtures.fantasyPoints``)
+        """
+        return cast(
+            "FixturesFantasyPointsResponse",
+            await self._client._arequest(
+                "GET", f"/v2/fixtures/{path_segment(id)}/fantasy-points", query={"scoring": scoring}
+            ),
         )
 
 
@@ -2838,8 +2899,9 @@ class OddsResource(SyncResource):
     ) -> OddsListResponse:
         """
         The main market (three-way result, else the winner) of every fixture of a sport the
-        bookmaker prices that starts on the day (UTC, or the local day with tz). Business and
-        Enterprise plans only.
+        bookmaker prices that starts on the day (UTC, or the local day with tz). A local day that
+        reaches into the plan’s history: the fixtures before it are left out (meta.historyFrom).
+        Business and Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -2896,8 +2958,9 @@ class AsyncOddsResource(AsyncResource):
     ) -> OddsListResponse:
         """
         The main market (three-way result, else the winner) of every fixture of a sport the
-        bookmaker prices that starts on the day (UTC, or the local day with tz). Business and
-        Enterprise plans only.
+        bookmaker prices that starts on the day (UTC, or the local day with tz). A local day that
+        reaches into the plan’s history: the fixtures before it are left out (meta.historyFrom).
+        Business and Enterprise plans only.
 
         Args:
             sport: Sport slug.
@@ -3712,7 +3775,7 @@ class TeamsResource(SyncResource):
     def featured_fixture(self, id: int) -> TeamsFeaturedFixtureResponse:
         """
         The match the source features for a team — usually its next one (or the one in play). 404
-        no_data when it features none.
+        no_data when it features none, or one before the plan’s history (error.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -3770,8 +3833,8 @@ class TeamsResource(SyncResource):
 
     def recent_leagues(self, id: int) -> TeamsRecentLeaguesResponse:
         """
-        Tennis: the tournaments a player played lately, latest first, with the round he reached and
-        whether he won it.
+        Tennis: the tournaments a player played lately, latest first, with the round reached and
+        whether they won.
 
         Args:
             id: Our numeric id.
@@ -4270,7 +4333,7 @@ class AsyncTeamsResource(AsyncResource):
     async def featured_fixture(self, id: int) -> TeamsFeaturedFixtureResponse:
         """
         The match the source features for a team — usually its next one (or the one in play). 404
-        no_data when it features none.
+        no_data when it features none, or one before the plan’s history (error.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -4328,8 +4391,8 @@ class AsyncTeamsResource(AsyncResource):
 
     async def recent_leagues(self, id: int) -> TeamsRecentLeaguesResponse:
         """
-        Tennis: the tournaments a player played lately, latest first, with the round he reached and
-        whether he won it.
+        Tennis: the tournaments a player played lately, latest first, with the round reached and
+        whether they won.
 
         Args:
             id: Our numeric id.
@@ -4416,7 +4479,7 @@ class PlayersResource(SyncResource):
             id: Our numeric id.
             league: A league id.
             season: A season id from /v2/leagues/{id}/seasons.
-            role: batter (the pitches he saw at bat) or pitcher (the pitches he threw).
+            role: batter (pitches seen at bat) or pitcher (pitches thrown).
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
 
         ``GET /v2/players/{id}/pitches`` (``players.pitches``)
@@ -4471,7 +4534,7 @@ class PlayersResource(SyncResource):
 
     def fixtures(self, id: int, *, page: int | None = None) -> PlayersFixturesResponse:
         """
-        A page of the player’s most recent fixtures, newest first (page 0 can begin with his next,
+        A page of the player’s most recent fixtures, newest first (page 0 can begin with the next,
         not-started fixture), each with the player’s own part in it (rating, statistics, goals …).
 
         Args:
@@ -4531,8 +4594,8 @@ class PlayersResource(SyncResource):
         """
         A football player’s attribute ratings (0–100: attacking, technical, tactical, defending,
         creativity — goalkeepers saves, anticipation, ball distribution, aerial), the years before
-        and the average of his position. 404 no_data for players the source does not rate. Pro,
-        Business and Enterprise plans only.
+        and the position average. 404 no_data for players the source does not rate. Pro, Business
+        and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -4562,8 +4625,8 @@ class PlayersResource(SyncResource):
 
     def national_team(self, id: int) -> PlayersNationalTeamResponse:
         """
-        A player’s record for each national team he has played for (senior and youth): caps, goals,
-        debut. Empty when he has none.
+        A player’s record for each national team played for (senior and youth): caps, goals, debut.
+        Empty when there are none.
 
         Args:
             id: Our numeric id.
@@ -4588,8 +4651,8 @@ class PlayersResource(SyncResource):
     ) -> PlayersStatisticsRankingsResponse:
         """
         Where the player ranks among the league’s players in one season, per statistic (goals,
-        assists, rating, expected goals, …): his figure, place, players sharing it and players
-        ranked. Pro, Business and Enterprise plans only.
+        assists, rating, expected goals, …): figure, place, players sharing it and players ranked.
+        Pro, Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -4629,7 +4692,7 @@ class PlayersResource(SyncResource):
 
     def heatmap(self, id: int, *, league: int, season: int) -> PlayersHeatmapResponse:
         """
-        Where a player was active over one league season (football, covered leagues): his match
+        Where a player was active over one league season (football, covered leagues): their match
         heatmaps added up, with a count per point. 404 no_data when the source has none.
         Season-gated by plan. Pro, Business and Enterprise plans only.
 
@@ -4649,9 +4712,9 @@ class PlayersResource(SyncResource):
 
     def ratings(self, id: int, *, league: int, season: int) -> PlayersRatingsResponse:
         """
-        A player’s match ratings over one league season, oldest first — his rating graph (football).
-        Empty when the source rates none. Season-gated by plan. Pro, Business and Enterprise plans
-        only.
+        A player’s match ratings over one league season, oldest first — their rating graph
+        (football). Empty when the source rates none. Season-gated by plan. Pro, Business and
+        Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -4669,7 +4732,7 @@ class PlayersResource(SyncResource):
 
     def career(self, id: int) -> PlayersCareerResponse:
         """
-        A player’s career table: his statistics per competition, season and type (club and
+        A player’s career table: statistics per competition, season and type (club and
         international), newest season first. A season with several clubs has a row per club;
         baseball adds a total row with team null to every season, so summing all rows counts it
         twice. Seasons that ended before the plan’s history are left out (meta.historyFrom).
@@ -4685,10 +4748,10 @@ class PlayersResource(SyncResource):
 
     def last_year(self, id: int) -> PlayersLastYearResponse:
         """
-        A player’s last 12 months, oldest first: each match with his rating, minutes, goals, assists
-        and xG, the matches on the bench or missed (and why), injuries and transfers; with the
-        leagues they name. Entries before the plan’s history are left out (meta.historyFrom). Pro,
-        Business and Enterprise plans only.
+        A player’s last 12 months, oldest first: each match with rating, minutes, goals, assists and
+        xG, the matches on the bench or missed (and why), injuries and transfers; with the leagues
+        they name. Entries before the plan’s history are left out (meta.historyFrom). Pro, Business
+        and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -4712,6 +4775,45 @@ class PlayersResource(SyncResource):
         """
         return cast(
             "PlayersVideosResponse", self._client._request("GET", f"/v2/players/{path_segment(id)}/videos")
+        )
+
+    def hit_rate(
+        self,
+        id: int,
+        *,
+        stat: str,
+        line: float,
+        last: int | None = None,
+        side: Literal["all", "home", "away"] | None = None,
+        league: int | None = None,
+    ) -> PlayersHitRateResponse:
+        """
+        How often a player was over a line in the last matches played: over, under, push, average,
+        median and the matches one by one (basketball, football, ice-hockey, american-football;
+        other sports → 404 not_supported). Only matches we hold a player line for; one without the
+        figure is counted apart, never as under. Preseason and cup matches count too unless you name
+        a `league`. Matches before the plan’s history are left out (meta.historyFrom). It says what
+        happened, not what will. Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            stat: The figure, as in a player’s `statistics` on /v2/fixtures/{id}/lineups: points,
+            rebounds, assists, threePointersMade, shotsOnGoal, tackles, saves, … Another sport’s
+            figure → 400 listing this sport’s.
+            line: The line, e.g. 24.5.
+            last: How many matches to count, newest first. API default: ``10``.
+            side: Only matches played at home, or only away. API default: ``"all"``.
+            league: Only matches of this league (our id).
+
+        ``GET /v2/players/{id}/hit-rate`` (``players.hitRate``)
+        """
+        return cast(
+            "PlayersHitRateResponse",
+            self._client._request(
+                "GET",
+                f"/v2/players/{path_segment(id)}/hit-rate",
+                query={"stat": stat, "line": line, "last": last, "side": side, "league": league},
+            ),
         )
 
 
@@ -4773,7 +4875,7 @@ class AsyncPlayersResource(AsyncResource):
             id: Our numeric id.
             league: A league id.
             season: A season id from /v2/leagues/{id}/seasons.
-            role: batter (the pitches he saw at bat) or pitcher (the pitches he threw).
+            role: batter (pitches seen at bat) or pitcher (pitches thrown).
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
 
         ``GET /v2/players/{id}/pitches`` (``players.pitches``)
@@ -4831,7 +4933,7 @@ class AsyncPlayersResource(AsyncResource):
 
     async def fixtures(self, id: int, *, page: int | None = None) -> PlayersFixturesResponse:
         """
-        A page of the player’s most recent fixtures, newest first (page 0 can begin with his next,
+        A page of the player’s most recent fixtures, newest first (page 0 can begin with the next,
         not-started fixture), each with the player’s own part in it (rating, statistics, goals …).
 
         Args:
@@ -4893,8 +4995,8 @@ class AsyncPlayersResource(AsyncResource):
         """
         A football player’s attribute ratings (0–100: attacking, technical, tactical, defending,
         creativity — goalkeepers saves, anticipation, ball distribution, aerial), the years before
-        and the average of his position. 404 no_data for players the source does not rate. Pro,
-        Business and Enterprise plans only.
+        and the position average. 404 no_data for players the source does not rate. Pro, Business
+        and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -4924,8 +5026,8 @@ class AsyncPlayersResource(AsyncResource):
 
     async def national_team(self, id: int) -> PlayersNationalTeamResponse:
         """
-        A player’s record for each national team he has played for (senior and youth): caps, goals,
-        debut. Empty when he has none.
+        A player’s record for each national team played for (senior and youth): caps, goals, debut.
+        Empty when there are none.
 
         Args:
             id: Our numeric id.
@@ -4950,8 +5052,8 @@ class AsyncPlayersResource(AsyncResource):
     ) -> PlayersStatisticsRankingsResponse:
         """
         Where the player ranks among the league’s players in one season, per statistic (goals,
-        assists, rating, expected goals, …): his figure, place, players sharing it and players
-        ranked. Pro, Business and Enterprise plans only.
+        assists, rating, expected goals, …): figure, place, players sharing it and players ranked.
+        Pro, Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -4991,7 +5093,7 @@ class AsyncPlayersResource(AsyncResource):
 
     async def heatmap(self, id: int, *, league: int, season: int) -> PlayersHeatmapResponse:
         """
-        Where a player was active over one league season (football, covered leagues): his match
+        Where a player was active over one league season (football, covered leagues): their match
         heatmaps added up, with a count per point. 404 no_data when the source has none.
         Season-gated by plan. Pro, Business and Enterprise plans only.
 
@@ -5011,9 +5113,9 @@ class AsyncPlayersResource(AsyncResource):
 
     async def ratings(self, id: int, *, league: int, season: int) -> PlayersRatingsResponse:
         """
-        A player’s match ratings over one league season, oldest first — his rating graph (football).
-        Empty when the source rates none. Season-gated by plan. Pro, Business and Enterprise plans
-        only.
+        A player’s match ratings over one league season, oldest first — their rating graph
+        (football). Empty when the source rates none. Season-gated by plan. Pro, Business and
+        Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -5031,7 +5133,7 @@ class AsyncPlayersResource(AsyncResource):
 
     async def career(self, id: int) -> PlayersCareerResponse:
         """
-        A player’s career table: his statistics per competition, season and type (club and
+        A player’s career table: statistics per competition, season and type (club and
         international), newest season first. A season with several clubs has a row per club;
         baseball adds a total row with team null to every season, so summing all rows counts it
         twice. Seasons that ended before the plan’s history are left out (meta.historyFrom).
@@ -5048,10 +5150,10 @@ class AsyncPlayersResource(AsyncResource):
 
     async def last_year(self, id: int) -> PlayersLastYearResponse:
         """
-        A player’s last 12 months, oldest first: each match with his rating, minutes, goals, assists
-        and xG, the matches on the bench or missed (and why), injuries and transfers; with the
-        leagues they name. Entries before the plan’s history are left out (meta.historyFrom). Pro,
-        Business and Enterprise plans only.
+        A player’s last 12 months, oldest first: each match with rating, minutes, goals, assists and
+        xG, the matches on the bench or missed (and why), injuries and transfers; with the leagues
+        they name. Entries before the plan’s history are left out (meta.historyFrom). Pro, Business
+        and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -5076,6 +5178,45 @@ class AsyncPlayersResource(AsyncResource):
         return cast(
             "PlayersVideosResponse",
             await self._client._arequest("GET", f"/v2/players/{path_segment(id)}/videos"),
+        )
+
+    async def hit_rate(
+        self,
+        id: int,
+        *,
+        stat: str,
+        line: float,
+        last: int | None = None,
+        side: Literal["all", "home", "away"] | None = None,
+        league: int | None = None,
+    ) -> PlayersHitRateResponse:
+        """
+        How often a player was over a line in the last matches played: over, under, push, average,
+        median and the matches one by one (basketball, football, ice-hockey, american-football;
+        other sports → 404 not_supported). Only matches we hold a player line for; one without the
+        figure is counted apart, never as under. Preseason and cup matches count too unless you name
+        a `league`. Matches before the plan’s history are left out (meta.historyFrom). It says what
+        happened, not what will. Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            stat: The figure, as in a player’s `statistics` on /v2/fixtures/{id}/lineups: points,
+            rebounds, assists, threePointersMade, shotsOnGoal, tackles, saves, … Another sport’s
+            figure → 400 listing this sport’s.
+            line: The line, e.g. 24.5.
+            last: How many matches to count, newest first. API default: ``10``.
+            side: Only matches played at home, or only away. API default: ``"all"``.
+            league: Only matches of this league (our id).
+
+        ``GET /v2/players/{id}/hit-rate`` (``players.hitRate``)
+        """
+        return cast(
+            "PlayersHitRateResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/players/{path_segment(id)}/hit-rate",
+                query={"stat": stat, "line": line, "last": last, "side": side, "league": league},
+            ),
         )
 
 
@@ -5566,7 +5707,8 @@ class LeaguesResource(SyncResource):
 
     def group_fixtures(self, id: int, group_id: int, *, season: int) -> LeaguesGroupFixturesResponse:
         """
-        One group’s matches, by start time.
+        One group’s matches, by start time. Matches before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -5589,7 +5731,9 @@ class LeaguesResource(SyncResource):
     ) -> LeaguesVenueFixturesResponse:
         """
         One venue’s (a tennis court’s) matches in a league season, by start time — the order of play
-        by court; the season’s courts are /v2/leagues/{id}/venues.
+        by court; the season’s courts are /v2/leagues/{id}/venues. Matches before the plan’s history
+        are left out (meta.historyFrom), so a page can be short or empty while meta.hasNextPage is
+        true.
 
         Args:
             id: Our numeric id.
@@ -5625,8 +5769,8 @@ class LeaguesResource(SyncResource):
 
     def injuries(self, id: int) -> LeaguesInjuriesResponse:
         """
-        The league’s injury report, newest first: the player, his team, the injury, his availability
-        and its dates (NBA, NFL, … where the source keeps one).
+        The league’s injury report, newest first: the player, team, injury, availability and its
+        dates (NBA, NFL, … where the source keeps one).
 
         Args:
             id: Our numeric id.
@@ -5646,7 +5790,8 @@ class LeaguesResource(SyncResource):
     ) -> LeaguesRecentPerformancesResponse:
         """
         The best player lines of the league’s last day of matches, ordered by one statistic, each
-        with the match and the full line.
+        with the match and the full line. Matches before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -5681,7 +5826,7 @@ class LeaguesResource(SyncResource):
             id: Our numeric id.
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value, e.g. goals).
+            category: One leaderboard only (a `category` value, e.g. goalsScored).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -5947,7 +6092,7 @@ class LeaguesResource(SyncResource):
 
     def player_of_the_season_history(self, id: int) -> LeaguesPlayerOfTheSeasonHistoryResponse:
         """
-        The league’s player of the season, season by season (newest first): the player, his team,
+        The league’s player of the season, season by season (newest first): the player, team,
         average rating and appearances. Seasons before the plan’s history are left out. Pro,
         Business and Enterprise plans only.
 
@@ -5994,7 +6139,7 @@ class LeaguesResource(SyncResource):
     def featured_fixtures(self, id: int) -> LeaguesFeaturedFixturesResponse:
         """
         The matches the source features for a league (its headline match of the round). Empty when
-        there is none.
+        there is none. Matches before the plan’s history are left out (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -6280,6 +6425,36 @@ class LeaguesResource(SyncResource):
                     "team": team,
                 },
                 max_pages,
+            ),
+        )
+
+    def fantasy_points(
+        self, id: int, *, season: int, scoring: str, limit: int | None = None
+    ) -> LeaguesFantasyPointsResponse:
+        """
+        The fantasy points of a league season’s players under your own scoring, best first
+        (basketball, football, ice-hockey, american-football; other sports → 404 not_supported).
+        Points are figure × weight, added up: no bonuses for thresholds, no captain. Every match
+        filed under the season counts, its preseason and playoffs too. meta.matchesWithoutData says
+        how many finished matches have no player statistics and are missing from every sum. A new
+        match or a corrected statistic is in the next answers, usually within a minute;
+        meta.updatedAt says of when the sums are. Pro, Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/leagues/{id}/seasons.
+            scoring: Your scoring: figure:weight, separated by commas, e.g.
+            points:1,rebounds:1.2,assists:1.5,turnovers:-1.
+            limit: Players in the answer, best first. API default: ``100``.
+
+        ``GET /v2/leagues/{id}/fantasy-points`` (``leagues.fantasyPoints``)
+        """
+        return cast(
+            "LeaguesFantasyPointsResponse",
+            self._client._request(
+                "GET",
+                f"/v2/leagues/{path_segment(id)}/fantasy-points",
+                query={"season": season, "scoring": scoring, "limit": limit},
             ),
         )
 
@@ -6786,7 +6961,8 @@ class AsyncLeaguesResource(AsyncResource):
 
     async def group_fixtures(self, id: int, group_id: int, *, season: int) -> LeaguesGroupFixturesResponse:
         """
-        One group’s matches, by start time.
+        One group’s matches, by start time. Matches before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -6809,7 +6985,9 @@ class AsyncLeaguesResource(AsyncResource):
     ) -> LeaguesVenueFixturesResponse:
         """
         One venue’s (a tennis court’s) matches in a league season, by start time — the order of play
-        by court; the season’s courts are /v2/leagues/{id}/venues.
+        by court; the season’s courts are /v2/leagues/{id}/venues. Matches before the plan’s history
+        are left out (meta.historyFrom), so a page can be short or empty while meta.hasNextPage is
+        true.
 
         Args:
             id: Our numeric id.
@@ -6845,8 +7023,8 @@ class AsyncLeaguesResource(AsyncResource):
 
     async def injuries(self, id: int) -> LeaguesInjuriesResponse:
         """
-        The league’s injury report, newest first: the player, his team, the injury, his availability
-        and its dates (NBA, NFL, … where the source keeps one).
+        The league’s injury report, newest first: the player, team, injury, availability and its
+        dates (NBA, NFL, … where the source keeps one).
 
         Args:
             id: Our numeric id.
@@ -6866,7 +7044,8 @@ class AsyncLeaguesResource(AsyncResource):
     ) -> LeaguesRecentPerformancesResponse:
         """
         The best player lines of the league’s last day of matches, ordered by one statistic, each
-        with the match and the full line.
+        with the match and the full line. Matches before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -6901,7 +7080,7 @@ class AsyncLeaguesResource(AsyncResource):
             id: Our numeric id.
             season: A season id from /v2/leagues/{id}/seasons.
             type: Statistics type (which ones a season has: /v2/players/{id}/seasons).
-            category: One leaderboard only (a `category` value, e.g. goals).
+            category: One leaderboard only (a `category` value, e.g. goalsScored).
             limit: Entries per leaderboard. API default: ``10``.
             page: Page of `limit` entries (0 = the leaders). API default: ``0``.
 
@@ -7171,7 +7350,7 @@ class AsyncLeaguesResource(AsyncResource):
 
     async def player_of_the_season_history(self, id: int) -> LeaguesPlayerOfTheSeasonHistoryResponse:
         """
-        The league’s player of the season, season by season (newest first): the player, his team,
+        The league’s player of the season, season by season (newest first): the player, team,
         average rating and appearances. Seasons before the plan’s history are left out. Pro,
         Business and Enterprise plans only.
 
@@ -7222,7 +7401,7 @@ class AsyncLeaguesResource(AsyncResource):
     async def featured_fixtures(self, id: int) -> LeaguesFeaturedFixturesResponse:
         """
         The matches the source features for a league (its headline match of the round). Empty when
-        there is none.
+        there is none. Matches before the plan’s history are left out (meta.historyFrom).
 
         Args:
             id: Our numeric id.
@@ -7510,6 +7689,36 @@ class AsyncLeaguesResource(AsyncResource):
                     "team": team,
                 },
                 max_pages,
+            ),
+        )
+
+    async def fantasy_points(
+        self, id: int, *, season: int, scoring: str, limit: int | None = None
+    ) -> LeaguesFantasyPointsResponse:
+        """
+        The fantasy points of a league season’s players under your own scoring, best first
+        (basketball, football, ice-hockey, american-football; other sports → 404 not_supported).
+        Points are figure × weight, added up: no bonuses for thresholds, no captain. Every match
+        filed under the season counts, its preseason and playoffs too. meta.matchesWithoutData says
+        how many finished matches have no player statistics and are missing from every sum. A new
+        match or a corrected statistic is in the next answers, usually within a minute;
+        meta.updatedAt says of when the sums are. Pro, Business and Enterprise plans only.
+
+        Args:
+            id: Our numeric id.
+            season: A season id from /v2/leagues/{id}/seasons.
+            scoring: Your scoring: figure:weight, separated by commas, e.g.
+            points:1,rebounds:1.2,assists:1.5,turnovers:-1.
+            limit: Players in the answer, best first. API default: ``100``.
+
+        ``GET /v2/leagues/{id}/fantasy-points`` (``leagues.fantasyPoints``)
+        """
+        return cast(
+            "LeaguesFantasyPointsResponse",
+            await self._client._arequest(
+                "GET",
+                f"/v2/leagues/{path_segment(id)}/fantasy-points",
+                query={"season": season, "scoring": scoring, "limit": limit},
             ),
         )
 
@@ -7924,7 +8133,8 @@ class CategoriesResource(SyncResource):
         each with its edition (season), first and last day, surface and the winner’s ranking points
         — next year’s editions as soon as the source schedules them, before the league’s season list
         has them. Tennis categories only (ATP, WTA, Challenger, ITF … from
-        /v2/categories?sport=tennis); another category → 404 not_found.
+        /v2/categories?sport=tennis); another category → 404 not_found. Tournaments over before the
+        plan’s history are left out (meta.historyFrom).
 
         Args:
             category: A tennis category id from /v2/categories?sport=tennis.
@@ -7992,7 +8202,8 @@ class AsyncCategoriesResource(AsyncResource):
         each with its edition (season), first and last day, surface and the winner’s ranking points
         — next year’s editions as soon as the source schedules them, before the league’s season list
         has them. Tennis categories only (ATP, WTA, Challenger, ITF … from
-        /v2/categories?sport=tennis); another category → 404 not_found.
+        /v2/categories?sport=tennis); another category → 404 not_found. Tournaments over before the
+        plan’s history are left out (meta.historyFrom).
 
         Args:
             category: A tennis category id from /v2/categories?sport=tennis.
@@ -8378,8 +8589,9 @@ class AgenciesResource(SyncResource):
     def get(self, id: int) -> AgenciesGetResponse:
         """
         A player agency (football): contacts, players represented, their total market value, awards,
-        its featured and in-form players, the contracts ending soonest and the latest moves. Agency
-        ids come from /v2/search?type=agency.
+        its featured and in-form players, the contracts ending soonest and the latest moves (those
+        before the plan’s history are left out, meta.historyFrom). Agency ids come from
+        /v2/search?type=agency.
 
         Args:
             id: Our numeric id.
@@ -8420,8 +8632,8 @@ class AgenciesResource(SyncResource):
 
     def contracts(self, id: int) -> AgenciesContractsResponse:
         """
-        Every player an agency represents with his contract: its kind (dated, loan, free agent) and
-        the day it ends, soonest first, the undated last.
+        Every player an agency represents with their contract: its kind (dated, loan, free agent)
+        and the day it ends, soonest first, the undated last.
 
         Args:
             id: Our numeric id.
@@ -8460,8 +8672,9 @@ class AsyncAgenciesResource(AsyncResource):
     async def get(self, id: int) -> AgenciesGetResponse:
         """
         A player agency (football): contacts, players represented, their total market value, awards,
-        its featured and in-form players, the contracts ending soonest and the latest moves. Agency
-        ids come from /v2/search?type=agency.
+        its featured and in-form players, the contracts ending soonest and the latest moves (those
+        before the plan’s history are left out, meta.historyFrom). Agency ids come from
+        /v2/search?type=agency.
 
         Args:
             id: Our numeric id.
@@ -8504,8 +8717,8 @@ class AsyncAgenciesResource(AsyncResource):
 
     async def contracts(self, id: int) -> AgenciesContractsResponse:
         """
-        Every player an agency represents with his contract: its kind (dated, loan, free agent) and
-        the day it ends, soonest first, the undated last.
+        Every player an agency represents with their contract: its kind (dated, loan, free agent)
+        and the day it ends, soonest first, the undated last.
 
         Args:
             id: Our numeric id.
@@ -8671,7 +8884,9 @@ class SearchResource(SyncResource):
         Search teams (and individual competitors), players, leagues, managers, referees, racing
         series, races and fixtures — each hit’s type says which endpoint the id belongs to. Venues
         only with type=venue (their own search). Player hits carry their current team; fixture hits
-        their teams, league, start and status.
+        their teams, league, start and status. Fixtures and races before the plan’s history are left
+        out (meta.historyFrom; a race counts by its last day when we hold it, and one under way
+        stays), so a page can hold fewer than 20 hits, or none, while meta.hasNextPage is true.
 
         Args:
             q: Query (2–100 characters after trimming, no control characters).
@@ -8722,7 +8937,9 @@ class AsyncSearchResource(AsyncResource):
         Search teams (and individual competitors), players, leagues, managers, referees, racing
         series, races and fixtures — each hit’s type says which endpoint the id belongs to. Venues
         only with type=venue (their own search). Player hits carry their current team; fixture hits
-        their teams, league, start and status.
+        their teams, league, start and status. Fixtures and races before the plan’s history are left
+        out (meta.historyFrom; a race counts by its last day when we hold it, and one under way
+        stays), so a page can hold fewer than 20 hits, or none, while meta.hasNextPage is true.
 
         Args:
             q: Query (2–100 characters after trimming, no control characters).
@@ -8763,7 +8980,8 @@ class RacesResource(SyncResource):
         """
         A race sport’s month: every race the source lists, on its days (ids for /v2/races/{id}) —
         the UTC days with a session, and a race without sessions yet on each day from its startDate
-        to its endDate — a month view in one call.
+        to its endDate — a month view in one call. Days before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             month: YYYY-MM.
@@ -8781,7 +8999,8 @@ class RacesResource(SyncResource):
     ) -> RacesListResponse:
         """
         Races (motorsport, cycling) with a session starting on one UTC day (each race’s sessions:
-        /v2/races/{id}/sessions).
+        /v2/races/{id}/sessions). Races over before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -8849,9 +9068,9 @@ class RacesResource(SyncResource):
     def laps(self, id: int, *, session: int | None = None) -> RacesLapsResponse:
         """
         A race session’s lap-by-lap flow: each driver’s place at the end of every lap (lap 0 = the
-        grid), tyre compound, pit stops and the lap he dropped out (Formula 1 race sessions, checked
-        on the 2026 Mexico GP; an empty list for sessions the source has none for). Pro, Business
-        and Enterprise plans only.
+        grid), tyre compound, pit stops and the lap they dropped out (Formula 1 race sessions,
+        checked on the 2026 Mexico GP; an empty list for sessions the source has none for). Pro,
+        Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -8887,7 +9106,8 @@ class AsyncRacesResource(AsyncResource):
         """
         A race sport’s month: every race the source lists, on its days (ids for /v2/races/{id}) —
         the UTC days with a session, and a race without sessions yet on each day from its startDate
-        to its endDate — a month view in one call.
+        to its endDate — a month view in one call. Days before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             month: YYYY-MM.
@@ -8905,7 +9125,8 @@ class AsyncRacesResource(AsyncResource):
     ) -> RacesListResponse:
         """
         Races (motorsport, cycling) with a session starting on one UTC day (each race’s sessions:
-        /v2/races/{id}/sessions).
+        /v2/races/{id}/sessions). Races over before the plan’s history are left out
+        (meta.historyFrom).
 
         Args:
             date: UTC day, YYYY-MM-DD.
@@ -8976,9 +9197,9 @@ class AsyncRacesResource(AsyncResource):
     async def laps(self, id: int, *, session: int | None = None) -> RacesLapsResponse:
         """
         A race session’s lap-by-lap flow: each driver’s place at the end of every lap (lap 0 = the
-        grid), tyre compound, pit stops and the lap he dropped out (Formula 1 race sessions, checked
-        on the 2026 Mexico GP; an empty list for sessions the source has none for). Pro, Business
-        and Enterprise plans only.
+        grid), tyre compound, pit stops and the lap they dropped out (Formula 1 race sessions,
+        checked on the 2026 Mexico GP; an empty list for sessions the source has none for). Pro,
+        Business and Enterprise plans only.
 
         Args:
             id: Our numeric id.
@@ -9074,7 +9295,8 @@ class SeriesResource(SyncResource):
         """
         A season’s championship table race by race: each raced round with every competitor’s place,
         points and gap (did not finish / start marked), and the season totals. Competitors by id —
-        the same ids as /standings.
+        the same ids as /standings. Whole for every season the plan may read, like all standings,
+        races before the plan’s history included.
 
         Args:
             id: Our numeric id.
@@ -9207,7 +9429,8 @@ class AsyncSeriesResource(AsyncResource):
         """
         A season’s championship table race by race: each raced round with every competitor’s place,
         points and gap (did not finish / start marked), and the season totals. Competitors by id —
-        the same ids as /standings.
+        the same ids as /standings. Whole for every season the plan may read, like all standings,
+        races before the plan’s history included.
 
         Args:
             id: Our numeric id.
@@ -9290,7 +9513,8 @@ class ExportsResource(SyncResource):
     ) -> ExportsCreateResponse:
         """
         Start a bulk season export (answers 202 with the export; poll /v2/exports/{id}). A few per
-        UTC day (429 export_limit). Business and Enterprise plans only.
+        UTC day (429 export_limit). It holds the whole season as long as the season itself is open
+        to the plan. Business and Enterprise plans only.
 
         Args:
             league: A league id.
@@ -9336,7 +9560,8 @@ class AsyncExportsResource(AsyncResource):
     ) -> ExportsCreateResponse:
         """
         Start a bulk season export (answers 202 with the export; poll /v2/exports/{id}). A few per
-        UTC day (429 export_limit). Business and Enterprise plans only.
+        UTC day (429 export_limit). It holds the whole season as long as the season itself is open
+        to the plan. Business and Enterprise plans only.
 
         Args:
             league: A league id.

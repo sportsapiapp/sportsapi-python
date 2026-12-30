@@ -99,7 +99,9 @@ __all__ = [
     "CyclingJersey",
     "CyclingStanding",
     "DartsBed",
+    "DartsHit",
     "DartsLeg",
+    "DartsOutcome",
     "DartsRing",
     "DartsScore",
     "DartsSet",
@@ -145,6 +147,8 @@ __all__ = [
     "ExportsListResponse",
     "Extras",
     "FallOfWicket",
+    "FantasyPart",
+    "FantasyPlayer",
     "FeaturedOdds",
     "FeaturedPlayer",
     "FielderRole",
@@ -178,6 +182,8 @@ __all__ = [
     "FixturesDrivesResponse",
     "FixturesEventsMeta",
     "FixturesEventsResponse",
+    "FixturesFantasyPointsMeta",
+    "FixturesFantasyPointsResponse",
     "FixturesFormMeta",
     "FixturesFormResponse",
     "FixturesGameBansMeta",
@@ -270,6 +276,7 @@ __all__ = [
     "HigherIs",
     "Highlight",
     "HighlightProvider",
+    "HitRateMatch",
     "Incident",
     "IncidentChanges",
     "IncidentDetail",
@@ -313,6 +320,8 @@ __all__ = [
     "LeaguesDraftInfoResponse",
     "LeaguesDraftMeta",
     "LeaguesDraftResponse",
+    "LeaguesFantasyPointsMeta",
+    "LeaguesFantasyPointsResponse",
     "LeaguesFeaturedFixturesMeta",
     "LeaguesFeaturedFixturesResponse",
     "LeaguesFixturesMeta",
@@ -454,6 +463,7 @@ __all__ = [
     "PlayerCharacteristic",
     "PlayerCharacteristics",
     "PlayerFixture",
+    "PlayerHitRate",
     "PlayerLeagueSeasons",
     "PlayerMatch",
     "PlayerMissingReason",
@@ -484,6 +494,8 @@ __all__ = [
     "PlayersGetResponse",
     "PlayersHeatmapMeta",
     "PlayersHeatmapResponse",
+    "PlayersHitRateMeta",
+    "PlayersHitRateResponse",
     "PlayersLastYearMeta",
     "PlayersLastYearResponse",
     "PlayersNationalTeamMeta",
@@ -1728,6 +1740,7 @@ TrackingCoordinates: TypeAlias = Literal["pitch", "tennisCourt", "court", "rink"
 RallyEventType: TypeAlias = Literal["serve", "stroke", "bounce", "net", "let", "point"]
 DartsRing: TypeAlias = Literal["single", "double", "treble", "outerBull", "bull", "miss"]
 DartsBed: TypeAlias = Literal["inner", "outer"]
+DartsOutcome: TypeAlias = Literal["scored", "miss", "bounceOut", "bust"]
 TableTennisPointFlag: TypeAlias = Literal["gamePoint", "matchPoint", "gameWon", "matchWon"]
 BaseballHalf: TypeAlias = Literal["top", "bottom"]
 AmericanFootballOutcome: TypeAlias = Literal[
@@ -2829,7 +2842,7 @@ class LineupPlayer(TypedDict):
     #: other sports and where the source lists no…
     baseballRoles: list[BaseballRole]
     #: Baseball: when the player entered the game, as the source orders its box score (starters lowest,
-    #: each substitute after the moment he came in); null in other sports.
+    #: each substitute after the moment they came in); null in other sports.
     entrySequence: int | None
     #: Per-player match statistics, sport-specific camelCase keys in the same vocabulary as the team
     #: statistics — a key that counts the same quantity as a team StatItem has the team key (football
@@ -2850,9 +2863,9 @@ class MissingPlayer(TypedDict):
     description: str | None
     #: Expected return, when known.
     expectedReturnAt: str | None
-    #: American football (NFL): his status on the league’s injury report — out, questionable,
-    #: injuredReserve, physicallyUnableToPerform, nonFootballInjury (the values seen); finer than
-    #: `availability` (a player on injured reserve and one ruled out…
+    #: American football (NFL): status on the league’s injury report — out, questionable, injuredReserve,
+    #: physicallyUnableToPerform, nonFootballInjury (the values seen); finer than `availability` (a player
+    #: on injured reserve and one ruled out for…
     injuryStatus: InjuryStatus | None
 
 
@@ -2994,7 +3007,7 @@ class Incident(TypedDict):
     player: PlayerRef | None
     #: The player’s name — also set when the source gives a name but no player record (some own goals).
     playerName: str | None
-    #: A manager’s (head coach’s) incident — a card shown to him on the bench: the manager, by our id; null
+    #: A manager’s (head coach’s) incident — a card shown on the bench: the manager, by our id; null
     #: otherwise.
     manager: ManagerRef | None
     #: An incident on the bench, off the clock (a card shown to a manager): the match minute it was shown,
@@ -3018,8 +3031,8 @@ class Incident(TypedDict):
     #: suspension (ice hockey): the player who drew the penalty.
     drawnBy: PlayerRef | None
     #: suspension (ice hockey): the player who served the penalty in the box when it is not the penalised
-    #: player (a goalkeeper’s penalty, a bench minor); null when the penalised player served it himself,
-    #: and in other sports.
+    #: player (a goalkeeper’s penalty, a bench minor); null when the penalised player served it, and in
+    #: other sports.
     servedBy: PlayerRef | None
     #: suspension (ice hockey): the infraction as a stable camelCase key ("tripping", "interference",
     #: "crossChecking", "slashing", "roughing", "minor" when the source names no infraction) — `reason` is
@@ -3108,7 +3121,7 @@ class BestPlayer(TypedDict):
 
 
 class RankedBestPlayer(TypedDict):
-    """A player of the match’s leaderboard, with his side."""
+    """A player of the match’s leaderboard, with their side."""
 
     #: The player.
     player: PlayerRef | None
@@ -3185,7 +3198,7 @@ class Point(TypedDict):
 
 class Shot(TypedDict):
     """
-    One shot (football, ice hockey, basketball field goals). Lists are oldest first (chronological; shoot-out kicks last, in kick order) — except basketball, where the source gives no time: home shots then away shots, in the source’s order, with only side, outcome and position set.
+    One shot (football, ice hockey, basketball field goals). Lists are oldest first (chronological; shoot-out kicks last, in kick order) — except basketball with team=, which has no time and sets only side, outcome and position; basketball with player= also sets period (period1–period4 for quarters or overtime, when present) and side (home or away when present, else null).
     """
 
     #: The shooting side.
@@ -4138,7 +4151,7 @@ class FighterRecord(TypedDict):
 
 
 class MotorsportDriverRef(TypedDict):
-    """A constructor’s driver: a TeamRef (/v2/teams/{id}) with his race number."""
+    """A constructor’s driver: a TeamRef (/v2/teams/{id}) with their race number."""
 
     #: Our team id.
     id: int
@@ -4173,12 +4186,12 @@ class MotorsportInfo(TypedDict):
     mainDriver: bool | None
     #: A driver’s current constructor; null for a constructor.
     constructor: TeamRef | None
-    #: The constructor’s chassis (a driver: his constructor’s), e.g. "RB22".
+    #: The constructor’s chassis (a driver: their constructor’s), e.g. "RB22".
     chassis: str | None
     #: The power unit, e.g. "Red Bull Ford DM01".
     engine: str | None
-    #: A constructor’s drivers as the source lists them (each a driver’s TeamRef: /v2/teams/{id}, with his
-    #: race number); [] for a driver, or when the source lists none.
+    #: A constructor’s drivers as the source lists them (each a driver’s TeamRef: /v2/teams/{id}, with race
+    #: number); [] for a driver, or when the source lists none.
     drivers: list[MotorsportDriverRef]
 
 
@@ -4418,7 +4431,7 @@ class SquadPlayer(TypedDict):
 
 class DepthChartEntry(TypedDict):
     """
-    One player’s place on the team’s depth chart. A player appears once per slot he fills (a first-line centre is often on a power-play unit too).
+    One player’s place on the team’s depth chart. A player appears once per slot filled (a first-line centre is often on a power-play unit too).
     """
 
     position: DepthChartPosition
@@ -4474,42 +4487,42 @@ class MoneyChange(TypedDict):
 
 
 class AgencyPlayer(TypedDict):
-    """A player an agency represents, with his team and market value."""
+    """A player an agency represents, with team and market value."""
 
     player: PlayerRef
-    #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
+    #: The player’s position, as on Player.position (the source’s G / D / M / F); null when it gives none.
     position: Position | None
-    #: His current team; null when the source lists none.
+    #: Current team; null when the source lists none.
     team: TeamRef | None
     #: Estimated market value; null when the source has none.
     marketValue: Money | None
-    #: How much his market value changed lately: positive for a rise, negative for a fall; null when it did
+    #: How much the market value changed lately: positive for a rise, negative for a fall; null when it did
     #: not change or the source gives none, and on some older lists.
     marketValueChange: MoneyChange | None
 
 
 class AgencyPlayerHighlight(TypedDict):
     """
-    The one thing the source highlights on an agency’s featured player: his contract end, an injury, or a team-of-the-week place.
+    The one thing the source highlights on an agency’s featured player: contract end, an injury, or a team-of-the-week place.
     """
 
     #: What is highlighted; the other fields are filled for their kind only.
     kind: AgencyHighlightKind
-    #: contract: the day his contract ends (UTC); null for the other kinds.
+    #: contract: the day the contract ends (UTC); null for the other kinds.
     contractUntil: str | None
-    #: injury: his current injury; null for the other kinds.
+    #: injury: current injury; null for the other kinds.
     injury: Injury | None
-    #: teamOfTheWeek: the league whose latest team of the week he made; null for the other kinds.
+    #: teamOfTheWeek: the league whose latest team of the week the player made; null for the other kinds.
     league: LeagueRef | None
 
 
 class AgencyFeaturedPlayer(TypedDict):
-    """One of an agency’s featured players, with his season figures."""
+    """One of an agency’s featured players, with season figures."""
 
     player: PlayerRef
-    #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
+    #: The player’s position, as on Player.position (the source’s G / D / M / F); null when it gives none.
     position: Position | None
-    #: His current team; null when the source lists none.
+    #: Current team; null when the source lists none.
     team: TeamRef | None
     #: Estimated market value; null when the source has none.
     marketValue: Money | None
@@ -4529,35 +4542,35 @@ class AgencyFeaturedPlayer(TypedDict):
     interceptions: int | None
     #: Average rating.
     rating: float | None
-    #: What the source highlights on him ("Contract until Jun 2027", an injury, "Team of the Week · Ligue
-    #: 1"); null when it highlights nothing, and on some older profiles.
+    #: What the source highlights on the player ("Contract until Jun 2027", an injury, "Team of the Week ·
+    #: Ligue 1"); null when it highlights nothing, and on some older profiles.
     highlight: AgencyPlayerHighlight | None
 
 
 class AgencySeasonPlayer(TypedDict):
-    """One of an agency’s players this season, for his club or his national team."""
+    """One of an agency’s players this season, for club or national team."""
 
     player: PlayerRef
-    #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
+    #: The player’s position, as on Player.position (the source’s G / D / M / F); null when it gives none.
     position: Position | None
-    #: The team the figures are for: his club, or his national team on the national list; null for a player
-    #: without a club.
+    #: The team the figures are for: club, or national team on the national list; null for a player without
+    #: a club.
     team: TeamRef | None
-    #: His appearances for it this season.
+    #: Appearances for it this season.
     appearances: int | None
-    #: His average rating over them; null when the source has none.
+    #: Average rating over them; null when the source has none.
     rating: float | None
 
 
 class AgencyContract(TypedDict):
-    """One of an agency’s players and his contract."""
+    """One of an agency’s players and their contract."""
 
     player: PlayerRef
-    #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
+    #: The player’s position, as on Player.position (the source’s G / D / M / F); null when it gives none.
     position: Position | None
-    #: His team; null for a free agent.
+    #: The player’s team; null for a free agent.
     team: TeamRef | None
-    #: What his contract is; null when the source does not know.
+    #: What the contract is; null when the source does not know.
     kind: AgencyContractKind | None
     #: The day it ends; null when the source has no date.
     contractUntil: str | None
@@ -4567,11 +4580,11 @@ class AgencyValueChange(TypedDict):
     """One of an agency’s players whose market value changed lately."""
 
     player: PlayerRef
-    #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
+    #: The player’s position, as on Player.position (the source’s G / D / M / F); null when it gives none.
     position: Position | None
-    #: His current team; null when the source lists none.
+    #: Current team; null when the source lists none.
     team: TeamRef | None
-    #: His market value now.
+    #: Market value now.
     marketValue: Money | None
     #: How much it changed over the last 30 days: positive for a rise, negative for a fall.
     change: MoneyChange | None
@@ -4785,7 +4798,7 @@ class SearchRace(TypedDict):
 
 class SearchResult(TypedDict):
     """
-    One search hit, in the source’s relevance order. Tennis and other individual-sport competitors are `team` results; managers, referees, racing series, races, fixtures and venues have a type of their own. A `player` hit names his `team`.
+    One search hit, in the source’s relevance order. Tennis and other individual-sport competitors are `team` results; managers, referees, racing series, races, fixtures and venues have a type of their own. A `player` hit names their `team`.
     """
 
     type: SearchType
@@ -4976,7 +4989,7 @@ class ManagerRecord(TypedDict):
     draws: int | None
     #: Lost.
     losses: int
-    #: Goals (points, …) scored by his teams; null when the source does not give them.
+    #: Goals (points, …) scored by the manager’s teams; null when the source does not give them.
     scoresFor: float | None
     #: Conceded.
     scoresAgainst: float | None
@@ -5003,20 +5016,20 @@ class ManagerProfile(TypedDict):
     country: Country | None
     #: Date of birth.
     dateOfBirth: str | None
-    #: Football: his preferred formation as the source writes it ("4-2-3-1").
+    #: Football: preferred formation as the source writes it ("4-2-3-1").
     preferredFormation: str | None
-    #: The team he manages now; null when without a job.
+    #: The team managed now; null when without a job.
     team: TeamRef | None
-    #: Every team he manages now, as the source lists them: his club first, then a national team he also
-    #: coaches (a club coach who leads his country too); [] when without a job; some older profiles have
-    #: `team` alone.
+    #: Every team managed now, as the source lists them: club first, then a national team also coached (a
+    #: club coach who leads a national side too); [] when without a job; some older profiles have `team`
+    #: alone.
     teams: list[TeamRef]
     #: Career results over every job the source covers.
     career: ManagerRecord | None
     #: The manager’s own playing career as a player profile (/v2/players/{id}), when the source links one
     #: (Pep Guardiola); null otherwise.
     formerPlayer: PlayerRef | None
-    #: His jobs, newest first (like transfer lists); [] when the source has no history.
+    #: Career jobs, newest first (like transfer lists); [] when the source has no history.
     stints: list[ManagerStint]
 
 
@@ -5052,9 +5065,9 @@ class TeamOfTheWeekPlayer(TypedDict):
     #: Place in the line-up, 1 = the goalkeeper (football), then defence to attack as the formation reads.
     order: int
     player: PlayerRef
-    #: The team he played for in that period.
+    #: The team the player played for in that period.
     team: TeamRef | None
-    #: His position (the source’s code, read per sport).
+    #: The player’s position (the source’s code, read per sport).
     position: Position | None
     #: The source’s match rating that earned the place (0–10).
     rating: float | None
@@ -5093,13 +5106,13 @@ class WeeklyPerformer(TypedDict):
     """One of the best players of a round in one statistic."""
 
     player: PlayerRef
-    #: The team he played for in that match.
+    #: The team the player played for in that match.
     team: TeamRef | None
     #: The other team of the match.
     opponent: TeamRef | None
     #: The player’s position, a code of the sport.
     position: Position | None
-    #: His figure in the list’s statistic, in that one match.
+    #: The player’s figure in the list’s statistic, in that one match.
     value: float
     #: The figures behind it, under the keys of the player statistics in /v2/fixtures/{id}/lineups:
     #: passingCompletions, passingAttempts, passingTouchdowns, passingInterceptions, rushingAttempts,
@@ -5158,7 +5171,7 @@ class AttributeOverview(TypedDict):
 
 class PlayerAttributes(TypedDict):
     """
-    A football player’s attribute ratings over the years (the source’s own scouting model). His strengths and weaknesses: /players/{id}/characteristics.
+    A football player’s attribute ratings over the years (the source’s own scouting model). Strengths and weaknesses: /players/{id}/characteristics.
     """
 
     #: The current ratings (yearsAgo 0); null when the source rates the player not at all.
@@ -5248,7 +5261,7 @@ class FighterCareerStatistics(TypedDict):
     strikesLandedPerRound: float | None
     #: Strikes landed at distance per round.
     strikesDistanceLandedPerRound: float | None
-    #: Share of his strikes landed at distance, 0–100.
+    #: Share of strikes landed at distance, 0–100.
     strikesDistancePercentage: float | None
     #: Strikes landed in the clinch per round.
     strikesClinchLandedPerRound: float | None
@@ -5262,7 +5275,7 @@ class FighterCareerStatistics(TypedDict):
     strikesReceivedPerRound: float | None
     #: Significant strikes landed per round.
     significantStrikesLandedPerRound: float | None
-    #: Share of his landed strikes that were significant, 0–100.
+    #: Share of landed strikes that were significant, 0–100.
     significantStrikesPercentage: float | None
     #: Significant strikes to the head per round.
     significantStrikesHeadLandedPerRound: float | None
@@ -5296,15 +5309,15 @@ class FighterCareerStatistics(TypedDict):
     takedownsSucceededPer15Min: float | None
     #: Takedown accuracy: landed / attempted, 0–100.
     takedownsSucceededPercentage: float | None
-    #: Takedowns his opponents attempted per 15 minutes.
+    #: Takedowns opponents attempted per 15 minutes.
     takedownsReceivedPer15Min: float | None
     #: Of those, defended per 15 minutes.
     takedownsDefendedPer15Min: float | None
-    #: Takedown defence: defended / attempted against him, 0–100.
+    #: Takedown defence: defended / attempted against the fighter, 0–100.
     takedownsDefendedPercentage: float | None
     #: Positional transitions (ground advances) made per 15 minutes.
     transitionsSucceededPer15Min: float | None
-    #: Transitions his opponents made per 15 minutes.
+    #: Transitions opponents made per 15 minutes.
     transitionsReceivedPer15Min: float | None
     #: Submission attempts per 15 minutes.
     submissionsAttemptedPer15Min: float | None
@@ -5312,7 +5325,7 @@ class FighterCareerStatistics(TypedDict):
     submissionsSucceededPer15Min: float | None
     #: Submissions finished / attempted, 0–100.
     submissionsSucceededPercentage: float | None
-    #: Submission attempts against him per 15 minutes.
+    #: Submission attempts against the fighter per 15 minutes.
     submissionsReceivedPer15Min: float | None
     #: Of those, defended per 15 minutes.
     submissionsDefendedPer15Min: float | None
@@ -5461,8 +5474,8 @@ class LeagueInjury(TypedDict):
     since: str | None
     #: When the report was last updated.
     updatedAt: str | None
-    #: The end date the report gives: the expected return while he is out, the day he was cleared once he
-    #: is back; null when none is given.
+    #: The end date the report gives: the expected return while out, the day cleared once back; null when
+    #: none is given.
     until: str | None
     #: When this report line was published.
     reportedAt: str | None
@@ -5493,7 +5506,7 @@ class TopPerformancesCategory(TypedDict):
 
 
 class DraftProspect(TypedDict):
-    """The player picked, as the draft describes him."""
+    """The player picked, as the draft describes them."""
 
     #: The prospect’s name as the draft lists it.
     name: str
@@ -5502,7 +5515,7 @@ class DraftProspect(TypedDict):
     position: str | None
     #: Marked a top prospect before the draft.
     topProspect: bool
-    #: His college or previous club, when the source knows it as a team.
+    #: College or previous club, when the source knows it as a team.
     fromTeam: TeamRef | None
     #: That college or club’s name as the draft lists it (also when fromTeam is null).
     fromTeamName: str | None
@@ -5521,10 +5534,10 @@ class DraftPick(TypedDict):
     team: TeamRef | None
     #: The club whose pick it originally was, when it was traded; null otherwise.
     tradedFrom: TeamRef | None
-    #: The player picked, as a player we serve (/v2/players/{id}); null when the source has no player for
-    #: him.
+    #: The player picked, as a player we serve (/v2/players/{id}); null when the source has no player
+    #: record.
     player: PlayerRef | None
-    #: The player picked as the draft lists him; null for a pick not made yet.
+    #: The player picked, as listed in the draft; null for a pick not made yet.
     prospect: DraftProspect | None
 
 
@@ -5792,7 +5805,7 @@ class PlayerLeagueSeasons(TypedDict):
 
 class RatingBreakdown(TypedDict):
     """
-    Football: what moved a player’s season rating, per part of his game, as the source computes it — average rating points per match above (positive) or below (negative) a neutral contribution (0.13 dribbling, −0.02 passing).
+    Football: what moved a player’s season rating, per part of the game, as the source computes it — average rating points per match above (positive) or below (negative) a neutral contribution (0.13 dribbling, −0.02 passing).
     """
 
     #: Shooting’s share of the season rating; null when the source leaves it out (goalkeepers).
@@ -5812,7 +5825,7 @@ class PlayerStatistics(TypedDict):
     A player’s statistics for one league, season and type. Where the source keeps none for the league and season, built from the player’s lineup statistics of its finished fixtures (meta.source "lineups"): the keys are then the lineup statistics’ keys (LineupPlayer.statistics) plus appearances and averageRating, ratingBreakdown null; meta.teamFixtures, meta.teamFixturesWithLineups and meta.partial say how many of the team’s finished fixtures they could count.
     """
 
-    #: His team in the league season.
+    #: The player’s team in the league season.
     team: TeamRef | None
     #: Season totals and averages — v2 keys, the same as the per-match statistic for the same quantity
     #: (season rules: `…PerMatch` = total ÷ matches, `…Per90` per 90 minutes, `average…` a season mean,
@@ -6377,7 +6390,7 @@ class StreakOdds(TypedDict):
 
 class PlayerStatRanking(TypedDict):
     """
-    Where a player ranks in his league season for one statistic: every ranked statistic where the source ranks them all (football, baseball); in the other sports, the few the source highlights (basketball, rugby, volleyball, …), where it has any.
+    Where a player ranks in a league season for one statistic: every ranked statistic where the source ranks them all (football, baseball); in the other sports, the few the source highlights (basketball, rugby, volleyball, …), where it has any.
     """
 
     #: The statistic, in the vocabulary of /v2/players/{id}/statistics (goals, assists, rating,
@@ -6385,15 +6398,16 @@ class PlayerStatRanking(TypedDict):
     statistic: str
     #: The player’s figure in the league season.
     value: float
-    #: His place among the league’s players for this statistic, 1 = the best (players with the same figure
+    #: Place among the league’s players for this statistic, 1 = the best (players with the same figure
     #: share a place: competition ranking).
     rank: int
-    #: His place by the per-game figure, where the source ranks that too (the sports whose ranks are the
+    #: Place by the per-game figure, where the source ranks that too (the sports whose ranks are the
     #: source’s highlighted few); null otherwise.
     perGameRank: int | None
-    #: Volleyball: his place by the per-set figure, where the source ranks that too; null otherwise.
+    #: Volleyball: place by the per-set figure, where the source ranks that too; null otherwise.
     perSetRank: int | None
-    #: Players sharing that place, him included (1 = alone); null where the source does not say (rugby).
+    #: Players sharing that place, this player included (1 = alone); null where the source does not say
+    #: (rugby).
     tiedCount: int | None
     #: Players ranked for this statistic in the league season; null where the source does not say (rugby).
     playerCount: int | None
@@ -6460,7 +6474,7 @@ class TennisYearStatistics(TypedDict):
     breakPointsConverted: int | None
     #: Break points had on the opponent’s serve.
     breakPointChances: int | None
-    #: Break points faced on his own serve.
+    #: Break points faced on the player’s own serve.
     breakPointsFaced: int | None
     #: Break points faced that the opponent converted.
     breakPointsLost: int | None
@@ -6488,7 +6502,7 @@ class LeagueChampion(TypedDict):
 class ActionPoint(TypedDict):
     """A spot on the pitch where an action started or ended."""
 
-    #: Along the pitch, 0–100 in the player’s direction of attack (0 = his own goal line, 100 = the goal
+    #: Along the pitch, 0–100 in the player’s direction of attack (0 = their own goal line, 100 = the goal
     #: attacked) — the frame of the match heatmap, for both sides.
     x: float
     #: Across the pitch, 0–100 (the heatmap’s frame).
@@ -6653,8 +6667,8 @@ class PlayByPlayEntry(TypedDict):
     stolenBy: PlayerRef | None
     #: hit (ice hockey): the player who was hit (`player` made the hit); null otherwise.
     targetPlayer: PlayerRef | None
-    #: shotBlocked: the player who blocked the shot (an opponent of `player`, the shooter), where the
-    #: source names him — ice hockey; null otherwise.
+    #: shotBlocked: the player who blocked the shot (an opponent of `player`, the shooter), where named by
+    #: the source — ice hockey; null otherwise.
     blockedBy: PlayerRef | None
     #: Ice hockey: the manpower of the side the entry is for when it happened (even, powerplay,
     #: shorthanded); null in other sports and where the source gives none.
@@ -7404,11 +7418,11 @@ class PlayerOfTheMatchCandidate(TypedDict):
 
     #: The player.
     player: PlayerRef
-    #: His team.
+    #: The player’s team.
     team: TeamRef | None
-    #: His match rating (0–10).
+    #: Match rating (0–10).
     rating: float | None
-    #: Fans’ votes for him.
+    #: Fans’ votes for the player.
     votes: int
 
 
@@ -7430,7 +7444,7 @@ class PlayerOfTheMatch(TypedDict):
 
 class PlayerYearEntry(TypedDict):
     """
-    One line of a player’s last 12 months: a match with his rating, a match on the bench or missed, an injury, a transfer.
+    One line of a player’s last 12 months: a match with rating, a match on the bench or missed, an injury, a transfer.
     """
 
     #: What happened.
@@ -7439,7 +7453,7 @@ class PlayerYearEntry(TypedDict):
     at: str
     #: The match (match, bench, missing).
     fixtureId: int | None
-    #: Our id of the team he played for (GET /v2/teams/{id}).
+    #: Our id of the team played for (GET /v2/teams/{id}).
     playedForId: int | None
     #: The match’s league (in `leagues`).
     leagueId: int | None
@@ -7453,11 +7467,11 @@ class PlayerYearEntry(TypedDict):
     assists: int | None
     #: Expected goals (match).
     expectedGoals: float | None
-    #: Goals his team conceded while he played (match).
+    #: Goals the team conceded while the player was on the pitch (match).
     goalsConceded: int | None
     #: Saves (match; goalkeepers).
     saves: int | None
-    #: Why he missed it (missing).
+    #: Why the player missed it (missing).
     missingReason: PlayerMissingReason | None
 
 
@@ -7493,14 +7507,14 @@ class PointSequenceEntry(TypedDict):
 
 class RecentLeague(TypedDict):
     """
-    A tournament a tennis player played lately and how far he went (GET /v2/teams/{id}/recent-leagues).
+    A tournament a tennis player played lately and how far they went (GET /v2/teams/{id}/recent-leagues).
     """
 
     #: The tournament.
     league: LeagueRef
     #: The last round the player reached, e.g. "Semifinals".
     round: str | None
-    #: He won it.
+    #: Won the tournament.
     won: bool
 
 
@@ -7524,12 +7538,13 @@ class TeamRaceDriver(TypedDict):
 
     #: The constructor’s driver.
     driver: TeamRef | None
-    #: His place; null when not classified (one the source words "Retired" keeps the place it states).
+    #: The driver’s place; null when not classified (one the source words "Retired" keeps the place it
+    #: states).
     position: int | None
     #: Behind the winner in ms; null for the winner and when out or lapped.
     gapMs: int | None
-    #: classified (placed), didNotFinish (the source marks him out of the race) or didNotStart (listed with
-    #: nothing: he did not ride — injured, replaced).
+    #: classified (placed), didNotFinish (the source marks the driver out of the race) or didNotStart
+    #: (listed with nothing: did not ride — injured, replaced).
     state: RaceResultState
 
 
@@ -7628,7 +7643,7 @@ class NationalTeamRecord(TypedDict):
     appearances: int | None
     #: International goals scored for it.
     goals: int | None
-    #: The day of his first match for it (the source gives a day: midnight UTC).
+    #: The day of the player’s first match for it (the source gives a day: midnight UTC).
     debut: str | None
 
 
@@ -7645,7 +7660,7 @@ class SeasonHeatPoint(TypedDict):
 
 class SeasonHeatmap(TypedDict):
     """
-    Where a player was active over a league season (football, covered leagues): his match heatmaps added up.
+    Where a player was active over a league season (football, covered leagues): their match heatmaps added up.
     """
 
     #: Every point with its count; render them as a weighted density.
@@ -7657,7 +7672,7 @@ class SeasonHeatmap(TypedDict):
 
 
 class PlayerRating(TypedDict):
-    """A player’s rating in one match of a season — a point of his rating graph."""
+    """A player’s rating in one match of a season — a point of their rating graph."""
 
     #: The match (our fixture id).
     fixtureId: int
@@ -7665,14 +7680,14 @@ class PlayerRating(TypedDict):
     startTime: str | None
     #: The source’s match rating (0–10).
     rating: float | None
-    #: The side he played for in that match.
+    #: The side played for in that match.
     side: Side | None
     #: The opponent.
     opponent: TeamRef | None
 
 
 class CareerRecord(TypedDict):
-    """His team’s results in the matches he played in one career row (the source’s career table)."""
+    """The team’s results in the matches played in one career row (the source’s career table)."""
 
     #: Matches won.
     wins: int
@@ -7684,14 +7699,14 @@ class CareerRecord(TypedDict):
 
 class PlayerCareerSeason(TypedDict):
     """
-    A player’s statistics in one competition, season and type — a row of his career table. A season with several clubs has a row per club; baseball adds a total row (team null).
+    A player’s statistics in one competition, season and type — a row of their career table. A season with several clubs has a row per club; baseball adds a total row (team null).
     """
 
     #: The competition.
     league: LeagueRef
     #: The season (pass its id as `season` to /v2/players/{id}/statistics with this league).
     season: Season
-    #: The team he played for in it (a national team for international competitions).
+    #: The team played for in it (a national team for international competitions).
     team: TeamRef | None
     #: Which matches the statistics cover (overall, or regularSeason / playoffs where the league splits
     #: them).
@@ -7700,7 +7715,7 @@ class PlayerCareerSeason(TypedDict):
     #: = total ÷ matches, `…Per90` per 90 minutes, `average…` a season mean, `…Percentage` 0–100 (except
     #: baseball’s on-base and slugging percenta…
     statistics: dict[str, float]
-    #: Wins, draws and losses of his team in the matches he played in this row.
+    #: Wins, draws and losses of the player’s team in the matches played in this row.
     record: CareerRecord | None
 
 
@@ -7941,11 +7956,11 @@ class PlayerOfTheSeason(TypedDict):
 
     #: The player.
     player: PlayerRef
-    #: His team in that season.
+    #: The player’s team in that season.
     team: TeamRef | None
-    #: His average match rating over the season (the source’s, rounded to 2 decimals).
+    #: Average match rating over the season (the source’s, rounded to 2 decimals).
     rating: float | None
-    #: Matches he was rated in.
+    #: Matches rated in.
     appearances: int | None
 
 
@@ -7954,11 +7969,11 @@ class PlayerOfTheSeasonCandidate(TypedDict):
 
     #: The player.
     player: PlayerRef
-    #: His team in that season.
+    #: The player’s team in that season.
     team: TeamRef | None
-    #: His average match rating over the season (the source’s, rounded to 2 decimals).
+    #: Average match rating over the season (the source’s, rounded to 2 decimals).
     rating: float | None
-    #: Matches he was rated in.
+    #: Matches rated in.
     appearances: int | None
     #: Played enough of the season to qualify.
     playedEnough: bool | None
@@ -7969,11 +7984,11 @@ class PlayerOfTheSeasonWinner(TypedDict):
 
     #: The player.
     player: PlayerRef
-    #: His team in that season.
+    #: The player’s team in that season.
     team: TeamRef | None
-    #: His average match rating over the season (the source’s, rounded to 2 decimals).
+    #: Average match rating over the season (the source’s, rounded to 2 decimals).
     rating: float | None
-    #: Matches he was rated in.
+    #: Matches rated in.
     appearances: int | None
     #: The season it was won in.
     season: Season | None
@@ -7992,11 +8007,11 @@ class PitchRunner(TypedDict):
     """A runner’s move on a pitch (or a play between pitches)."""
 
     player: PitchActor
-    #: Where he started: 0 = the batter at the plate, 1–3 = first to third base.
+    #: Starting base: 0 = the batter at the plate, 1–3 = first to third base.
     fromBase: int | None
-    #: Where he ended: 1–3 = first to third base, 4 = home (a run); null when he was put out.
+    #: Ending base: 1–3 = first to third base, 4 = home (a run); null when put out.
     toBase: int | None
-    #: He was put out on the play.
+    #: Put out on the play.
     out: bool
 
 
@@ -8004,7 +8019,7 @@ class PitchFielder(TypedDict):
     """A fielder credited on a play."""
 
     player: PitchActor
-    #: What he did.
+    #: Role on the play.
     role: FielderRole
     #: Order in the play (1 = first to handle the ball).
     order: int | None
@@ -8044,7 +8059,7 @@ class Pitch(TypedDict):
     pitcher: PlayerRef | None
     #: The batter.
     batter: PlayerRef | None
-    #: The hand he pitches with.
+    #: The hand the pitcher pitches with.
     pitcherHand: Handedness | None
     #: The side the batter bats from.
     batterHand: Handedness | None
@@ -8099,7 +8114,7 @@ class Pitch(TypedDict):
     #: Where a ball in play was fielded, in MLB Gameday hit coordinates (pixels of its 250 × 250 field
     #: image, home plate near x 125, y 200; a spray chart).
     hitLocation: PlotPoint | None
-    #: Runners’ moves on the play (the batter included once he runs), as listed.
+    #: Runners’ moves on the play (the batter included once running), as listed.
     runners: list[PitchRunner]
     #: Fielders credited on the play.
     fielders: list[PitchFielder]
@@ -8113,7 +8128,7 @@ class SeasonPitch(TypedDict):
     #: The pitch’s number in the at-bat (1 = the first pitch); a play between pitches repeats the last
     #: pitch’s number (0 before the first).
     number: int | None
-    #: The hand he pitches with.
+    #: The hand the pitcher pitches with.
     pitcherHand: Handedness | None
     #: The side the batter bats from.
     batterHand: Handedness | None
@@ -8335,7 +8350,7 @@ class RallyBall(TypedDict):
 
     #: Along the table, centimetres from the home player’s end (0–274; the net at 137).
     x: float
-    #: Across the table, centimetres (0–152.5), from the home player’s left as he faces the net.
+    #: Across the table, centimetres (0–152.5), from the home player’s left facing the net.
     y: float
     #: Height above the table, centimetres (0 on a bounce).
     z: float
@@ -8478,7 +8493,7 @@ class TrackedEvent(TypedDict):
     position: TrackingSpot | None
     #: Football passes: where the pass went.
     endPosition: TrackingSpot | None
-    #: The player who made it, when the source names one and the squad lists him.
+    #: The player who made it, when the source names one and the squad lists them.
     player: TrackedPlayer | None
     #: Football goals: the assist.
     assist: TrackedPlayer | None
@@ -8509,6 +8524,19 @@ class TrackedEvent(TypedDict):
     pointFlags: TennisPointFlags | None
 
 
+class DartsHit(TypedDict):
+    """The bed a dart hit without scoring."""
+
+    #: The number hit (1 – 20, 25 the bull).
+    number: int
+    #: 1 single, 2 double (and the bullseye), 3 treble; null when the source does not place the dart.
+    multiplier: int | None
+    #: The bed it landed in; null when the source does not place the dart.
+    ring: DartsRing | None
+    #: With ring single: the inner or the outer single; null for every other ring.
+    bed: DartsBed | None
+
+
 class DartsScore(TypedDict):
     """A darts count per side (points still needed, legs, sets)."""
 
@@ -8525,16 +8553,23 @@ class TimelineDarts(TypedDict):
 
     #: dartThrow: what the dart scored (0 – 60); visit / checkout: the visit’s total (0 – 180).
     score: int | None
-    #: dartThrow: the number hit (1 – 20, 25 the bull); null on a miss.
+    #: dartThrow: the number hit (1 – 20, 25 the bull); null when the dart scored 0 (a bust’s number is in
+    #: bustHit).
     number: int | None
-    #: dartThrow: 1 single, 2 double (and the bullseye), 3 treble, 0 a miss.
+    #: dartThrow: 1 single, 2 double (and the bullseye), 3 treble, 0 when the dart scored 0.
     multiplier: int | None
-    #: dartThrow: the bed it landed in.
+    #: dartThrow: the bed it scored in; miss when it scored 0, whatever the reason (outcome).
     ring: DartsRing | None
     #: dartThrow with ring single: the inner single (between the outer bull and the treble) or the outer
     #: single (between the treble and the double), as the source reports it; null for every other ring,
     #: every other event and a single the source do…
     bed: DartsBed | None
+    #: dartThrow: whether the dart scored, missed, bounced out or was a bust; null when the source does not
+    #: say, and for every other event.
+    outcome: DartsOutcome | None
+    #: dartThrow with outcome bust: the bed the dart hit, although it scored 0; null for every other dart
+    #: and event.
+    bustHit: DartsHit | None
     #: dartThrow: thrown at a finishing double.
     doubleAttempt: bool | None
     #: visit / checkout: darts thrown in the visit (1 – 3).
@@ -8627,7 +8662,7 @@ class TimelineAmericanFootball(TypedDict):
 
 class TimelineFreeThrow(TypedDict):
     """
-    Basketball free-throw trip of a timeline event: on freeThrowsAwarded, how many free throws were awarded; on a free throw (goal or attemptMissed with points 1) its place in that trip. The source does not link a free throw to its award: a trip’s free throws are the side’s 1-point shots that follow its freeThrowsAwarded event while the clock stands, up to the number awarded; when two trips of a side are open (a technical free throw awarded after a shooting foul’s), each shooter continues his own and a new shooter takes the newest.
+    Basketball free-throw trip of a timeline event: on freeThrowsAwarded, how many free throws were awarded; on a free throw (goal or attemptMissed with points 1) its place in that trip. The source does not link a free throw to its award: a trip’s free throws are the side’s 1-point shots that follow its freeThrowsAwarded event while the clock stands, up to the number awarded; when two trips of a side are open (a technical free throw awarded after a shooting foul’s), each shooter continues their own and a new shooter takes the newest.
     """
 
     #: Free throws in the trip (“2” of “1 of 2”).
@@ -8705,7 +8740,7 @@ class TimelineEvent(TypedDict):
     #: The player’s name (the scorer on a goal; in basketball also the blocker on a block, the fouler on a
     #: foul and the stealer on a steal), first name first, when the source names one.
     player: str | None
-    #: Our id of that player (GET /v2/players/{id}), when the source identifies him and he is in the
+    #: Our id of that player (GET /v2/players/{id}), when identified by the source and present in the
     #: fixture’s lineups; null otherwise.
     playerId: int | None
     #: Goal assists by name, in order.
@@ -9312,7 +9347,7 @@ class WsRallyEvent(TypedDict):
 
 class WsTrackingStatus(TypedDict):
     """
-    tracking:{fixtureId}: the match ended (final), or its post-match data is in (complete); also final false when the match is interrupted or suspended and when it resumes.
+    tracking:{fixtureId}: the match ended (final), or its post-match data is in (complete); also final false when the match is interrupted or suspended, when it resumes and when an ended one is put back in play.
     """
 
     type: Literal["trackingStatus"]
@@ -10134,6 +10169,59 @@ class WsPremiumEventUnlinked(TypedDict):
     reason: Literal["unlinked", "moved"]
 
 
+class HitRateMatch(TypedDict):
+    """One match of a player’s hit rate."""
+
+    #: The match (our fixture id).
+    fixtureId: int
+    #: Its kick-off.
+    startTime: str
+    #: Its competition.
+    league: LeagueRef | None
+    #: The side played for.
+    side: Side
+    #: The team played for in this match.
+    team: TeamRef | None
+    #: The opponent; null when the match is no longer stored.
+    opponent: TeamRef | None
+    #: Minutes played, with 2 decimals where we know the seconds.
+    minutes: float | None
+    #: The figure in this match.
+    value: float
+    #: Above the line, below it, or exactly on it.
+    result: Literal["over", "under", "push"]
+
+
+class FantasyPart(TypedDict):
+    """What one figure adds to a player’s fantasy points."""
+
+    #: The figure.
+    stat: str
+    #: The player’s total of it.
+    value: float
+    #: value × the weight you gave it, 2 decimals.
+    points: float
+    #: Matches whose line carries the figure.
+    games: int
+
+
+class FantasyPlayer(TypedDict):
+    """A player’s fantasy points under the scoring you sent."""
+
+    #: The player.
+    player: PlayerRef
+    #: The team of the latest match in the sum.
+    team: TeamRef | None
+    #: Matches played that we hold a line for.
+    games: int
+    #: Fantasy points: the sum of figure × weight, 2 decimals.
+    points: float
+    #: points ÷ games, 2 decimals.
+    pointsPerGame: float | None
+    #: What the points are made of, in the order of your scoring.
+    parts: list[FantasyPart]
+
+
 class Error(TypedDict):
     error: ErrorError
 
@@ -10409,7 +10497,7 @@ class AgencyDetailInForm(TypedDict):
 
 class AgencyDetailExpiringContractsItem(TypedDict):
     player: PlayerRef
-    #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
+    #: The player’s position, as on Player.position (the source’s G / D / M / F); null when it gives none.
     position: Position | None
     team: TeamRef | None
     #: dated: the contract ends on its date; loan: a loan that ends.
@@ -10611,6 +10699,9 @@ class ErrorError(TypedDict):
     #: Why, where one code has several causes: `source_removed` on the 404 `not_found` of a fixture the
     #: source removed: do not keep polling it.
     reason: NotRequired[str]
+    #: On a 403 `history_not_in_plan`, and on a 404 `no_data` where the only match is older: the first UTC
+    #: day (YYYY-MM-DD) your plan reaches.
+    historyFrom: NotRequired[str]
     #: On a 429: seconds to wait before the next request, the same as the Retry-After header.
     retryAfterSeconds: NotRequired[int]
 
@@ -10638,7 +10729,7 @@ class ExportsGetDataFilesItem(TypedDict):
 
 class AgencyDetailInFormPlayersItem(TypedDict):
     player: PlayerRef
-    #: His position, as on Player.position (the source’s G / D / M / F); null when it gives none.
+    #: The player’s position, as on Player.position (the source’s G / D / M / F); null when it gives none.
     position: Position | None
     team: TeamRef | None
     #: Average rating over the recent matches.
@@ -10812,6 +10903,28 @@ TimelineBaseball = TypedDict(
 """Baseball detail of a timeline event (pitch by pitch, no positions): the count, outs and bases after it, a runner’s move, the runs scored, the half inning."""
 
 
+PlayerHitRate = TypedDict(
+    "PlayerHitRate",
+    {
+        "player": "PlayerRef | None",
+        "stat": "str",
+        "line": "float",
+        "games": "int",
+        "over": "int",
+        "under": "int",
+        "push": "int",
+        "average": "float | None",
+        "median": "float | None",
+        "from": "str | None",
+        "to": "str | None",
+        "gamesWithoutFigure": "int",
+        "gamesWithoutData": "int | None",
+        "matches": "list[HitRateMatch]",
+    },
+)
+"""How often a player was above a line in the last matches played."""
+
+
 class SportsListMeta(TypedDict, total=False):
     """``meta`` of ``sports.list``."""
 
@@ -10910,6 +11023,7 @@ class FixturesListMeta(TypedDict, total=False):
     utcFrom: str
     utcTo: str
     complete: bool
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -10941,6 +11055,7 @@ class FixturesSummaryMeta(TypedDict, total=False):
     utcFrom: str
     utcTo: str
     complete: bool
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -10958,6 +11073,7 @@ class FixturesTrendingMeta(TypedDict, total=False):
     country: str
     sport: str | None
     count: int
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -10994,6 +11110,9 @@ class FixturesChangedResponse(TypedDict):
 class FixturesCountsMeta(TypedDict, total=False):
     """``meta`` of ``fixtures.counts``."""
 
+    tz: str
+    utcFrom: str
+    utcTo: str
     media: str | None
     ignoredParams: list[str]
 
@@ -11599,6 +11718,7 @@ class FixturesMainEventsMeta(TypedDict, total=False):
     tz: str
     utcFrom: str
     utcTo: str
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -11625,6 +11745,22 @@ class FixturesHighlightsResponse(TypedDict):
     meta: NotRequired[FixturesHighlightsMeta]
 
 
+class FixturesFantasyPointsMeta(TypedDict, total=False):
+    """``meta`` of ``fixtures.fantasyPoints``."""
+
+    count: int
+    unknown: list[str]
+    media: str | None
+    ignoredParams: list[str]
+
+
+class FixturesFantasyPointsResponse(TypedDict):
+    """The answer of ``fixtures.fantasyPoints``: ``data`` and ``meta``."""
+
+    data: list[FantasyPlayer]
+    meta: NotRequired[FixturesFantasyPointsMeta]
+
+
 class OddsListMeta(TypedDict, total=False):
     """``meta`` of ``odds.list``."""
 
@@ -11634,6 +11770,7 @@ class OddsListMeta(TypedDict, total=False):
     tz: str
     utcFrom: str
     utcTo: str
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -12460,6 +12597,24 @@ class PlayersVideosResponse(TypedDict):
     meta: NotRequired[PlayersVideosMeta]
 
 
+class PlayersHitRateMeta(TypedDict, total=False):
+    """``meta`` of ``players.hitRate``."""
+
+    last: int
+    side: str
+    league: int | None
+    historyFrom: str
+    media: str | None
+    ignoredParams: list[str]
+
+
+class PlayersHitRateResponse(TypedDict):
+    """The answer of ``players.hitRate``: ``data`` and ``meta``."""
+
+    data: PlayerHitRate
+    meta: NotRequired[PlayersHitRateMeta]
+
+
 class LeaguesShootingZonesMeta(TypedDict, total=False):
     """``meta`` of ``leagues.shootingZones``."""
 
@@ -12794,6 +12949,7 @@ class LeaguesGroupFixturesMeta(TypedDict, total=False):
     season: int
     group: int
     count: int
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -12815,6 +12971,7 @@ class LeaguesVenueFixturesMeta(TypedDict, total=False):
     hasNextPage: bool
     truncated: bool
     hint: str
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -12848,6 +13005,7 @@ class LeaguesRecentPerformancesMeta(TypedDict, total=False):
     league: int
     order: str
     count: int
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -13070,6 +13228,7 @@ class LeaguesFeaturedFixturesMeta(TypedDict, total=False):
     """``meta`` of ``leagues.featuredFixtures``."""
 
     count: int
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -13136,6 +13295,28 @@ class LeaguesPlayerStatisticsResponse(TypedDict):
 
     data: list[PlayerStatisticsRow]
     meta: NotRequired[LeaguesPlayerStatisticsMeta]
+
+
+class LeaguesFantasyPointsMeta(TypedDict, total=False):
+    """``meta`` of ``leagues.fantasyPoints``."""
+
+    season: int
+    limit: int
+    count: int
+    players: int
+    matches: int
+    matchesWithoutData: int | None
+    updatedAt: str | None
+    unknown: list[str]
+    media: str | None
+    ignoredParams: list[str]
+
+
+class LeaguesFantasyPointsResponse(TypedDict):
+    """The answer of ``leagues.fantasyPoints``: ``data`` and ``meta``."""
+
+    data: list[FantasyPlayer]
+    meta: NotRequired[LeaguesFantasyPointsMeta]
 
 
 class TransfersListMeta(TypedDict, total=False):
@@ -13220,6 +13401,7 @@ class CategoriesCalendarMeta(TypedDict, total=False):
     category: int
     month: str
     count: int
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -13306,6 +13488,7 @@ class RefereesFixturesResponse(TypedDict):
 class AgenciesGetMeta(TypedDict, total=False):
     """``meta`` of ``agencies.get``."""
 
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -13424,6 +13607,7 @@ class SearchQueryMeta(TypedDict, total=False):
     hasNextPage: bool
     truncated: bool
     hint: str
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -13441,6 +13625,7 @@ class RacesCalendarMeta(TypedDict, total=False):
     sport: str
     month: str
     count: int
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
@@ -13464,6 +13649,7 @@ class RacesListMeta(TypedDict, total=False):
     tz: str
     utcFrom: str
     utcTo: str
+    historyFrom: str
     media: str | None
     ignoredParams: list[str]
 
