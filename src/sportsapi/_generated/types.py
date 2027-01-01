@@ -2535,6 +2535,9 @@ class Fixture(TypedDict):
     unofficial: bool | None
     #: Set / round sports: how long each completed period lasted.
     durations: Durations | None
+    #: True while the result of a finished match is not confirmed yet: do not treat that score as final,
+    #: nor as a draw.
+    unconfirmed: bool
     #: True when the source shows this competition with the away side first (“Away @ Home”: the North
     #: American leagues — NFL, NBA, NCAA, NHL, AHL — and some baseball leagues); false when it shows home
     #: first.
@@ -2664,6 +2667,8 @@ class FixturePatch(TypedDict):
     #: The source moved the fixture to (true) or off (false) final-result-only coverage — learnt from its
     #: REST copy, the moment we read it.
     finalResultOnly: NotRequired[bool]
+    #: True with the end of a match whose result is not confirmed yet (see Fixture.unconfirmed).
+    unconfirmed: NotRequired[bool]
     #: The source now has (or no longer has) expected goals for the fixture.
     xgAvailable: NotRequired[bool | None]
     #: The source now has (or no longer has) per-player statistics for the fixture.
@@ -2783,6 +2788,9 @@ class LiveWireEvent(TypedDict):
     #: true on a `score` moment where a side’s score went DOWN against the fixture’s previous moment: the
     #: source took a score back (a disallowed goal, a corrected point).
     correction: bool
+    #: Whether the fixture’s result is unconfirmed now (Fixture.unconfirmed): false again on its older
+    #: moments once it is confirmed.
+    unconfirmed: bool
 
 
 class RemovedFixture(TypedDict):
@@ -3265,6 +3273,8 @@ class FormFixture(TypedDict):
     #: The team’s result as the source reads it (a match decided in overtime or on penalties counts as the
     #: winner’s win).
     result: FormResult | None
+    #: As Fixture.unconfirmed: the result is not confirmed yet, so do not take the score as final.
+    unconfirmed: bool
 
 
 class TeamForm(TypedDict):
@@ -4475,6 +4485,8 @@ class FixtureSummary(TypedDict):
     homeScore: float | None
     #: The away side’s current score.
     awayScore: float | None
+    #: As Fixture.unconfirmed: the result is not confirmed yet, so do not take the score as final.
+    unconfirmed: bool
 
 
 class MoneyChange(TypedDict):
@@ -4783,6 +4795,8 @@ class SearchFixture(TypedDict):
     homeScore: float | None
     #: The away side’s final score, like homeScore.
     awayScore: float | None
+    #: As Fixture.unconfirmed: the result is not confirmed yet, so do not take the score as final.
+    unconfirmed: bool
 
 
 class SearchRace(TypedDict):
@@ -6040,6 +6054,9 @@ class PlayerFixture(TypedDict):
     unofficial: bool | None
     #: Set / round sports: how long each completed period lasted.
     durations: Durations | None
+    #: True while the result of a finished match is not confirmed yet: do not treat that score as final,
+    #: nor as a draw.
+    unconfirmed: bool
     #: True when the source shows this competition with the away side first (“Away @ Home”: the North
     #: American leagues — NFL, NBA, NCAA, NHL, AHL — and some baseball leagues); false when it shows home
     #: first.
@@ -6776,6 +6793,8 @@ class CupBlock(TypedDict):
     matchCount: int | None
     #: Our ids of the tie’s fixtures (/v2/fixtures/{id}), as the source lists them.
     fixtureIds: list[int]
+    #: True while the result of one of its fixtures is not confirmed yet (Fixture.unconfirmed).
+    unconfirmed: bool
     #: The source’s flag: the participant goes through without a fixture.
     automaticProgression: bool
     #: The tie’s venue when the source gives one (a single-match final, the first leg’s ground).
